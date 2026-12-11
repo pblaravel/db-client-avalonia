@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 
-namespace PgStudio.Views;
+namespace BDClientPB.Views;
 
 public partial class PasswordWindow : Window
 {

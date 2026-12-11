@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace PgStudio.Core.Sql;
+namespace BDClientPB.Core.Sql;
 
 public enum DbObjectKind
 {

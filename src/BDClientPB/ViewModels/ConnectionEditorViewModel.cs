@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PgStudio.Core.Connections;
-using PgStudio.Core.Postgres;
+using BDClientPB.Core.Connections;
+using BDClientPB.Core.Postgres;
 
-namespace PgStudio.ViewModels;
+namespace BDClientPB.ViewModels;
 
 public sealed record SslOption(SslChoice Value, string Label)
 {

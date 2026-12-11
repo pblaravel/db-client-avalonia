@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PgStudio.Core.Data;
-using PgStudio.Core.Sql;
+using BDClientPB.Core.Data;
+using BDClientPB.Core.Sql;
 
-namespace PgStudio.ViewModels;
+namespace BDClientPB.ViewModels;
 
 public sealed class SchemaGroupNode
 {
@@ -49,13 +49,13 @@ public partial class ConnectionItemViewModel : ObservableObject
     private readonly MainWindowViewModel _owner;
     private readonly List<SchemaBucket> _schemas = [];
 
-    public ConnectionItemViewModel(PgStudio.Core.Connections.ConnectionProfile profile, MainWindowViewModel owner)
+    public ConnectionItemViewModel(BDClientPB.Core.Connections.ConnectionProfile profile, MainWindowViewModel owner)
     {
         Profile = profile;
         _owner = owner;
     }
 
-    public PgStudio.Core.Connections.ConnectionProfile Profile { get; set; }
+    public BDClientPB.Core.Connections.ConnectionProfile Profile { get; set; }
     public Guid Id => Profile.Id;
     public string Name => string.IsNullOrWhiteSpace(Profile.Name) ? Profile.Database : Profile.Name;
     public string Endpoint => $"{Profile.Host}:{Profile.Port} · {Profile.Database}";

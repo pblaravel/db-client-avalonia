@@ -1,4 +1,4 @@
-namespace PgStudio.Core.Sql;
+namespace BDClientPB.Core.Sql;
 
 public static class SqlIdentifier
 {

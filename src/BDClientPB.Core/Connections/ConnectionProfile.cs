@@ -1,4 +1,4 @@
-namespace PgStudio.Core.Connections;
+namespace BDClientPB.Core.Connections;
 
 public enum SslChoice
 {

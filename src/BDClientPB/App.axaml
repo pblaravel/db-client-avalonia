@@ -1,8 +1,8 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:conv="using:PgStudio.Converters"
-             xmlns:models="using:PgStudio.Models"
-             x:Class="PgStudio.App"
+             xmlns:conv="using:BDClientPB.Converters"
+             xmlns:models="using:BDClientPB.Models"
+             x:Class="BDClientPB.App"
              RequestedThemeVariant="Dark">
     <Application.Styles>
         <Fluent2Theme DensityStyle="Compact">

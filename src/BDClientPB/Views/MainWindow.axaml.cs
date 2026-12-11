@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace PgStudio.Views;
+namespace BDClientPB.Views;
 
 public partial class MainWindow : Window
 {

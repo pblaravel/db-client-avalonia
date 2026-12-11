@@ -1,7 +1,7 @@
 using Avalonia;
 using System;
 
-namespace PgStudio;
+namespace BDClientPB;
 
 internal static class Program
 {

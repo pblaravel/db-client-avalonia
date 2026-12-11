@@ -5,10 +5,10 @@ using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
-using PgStudio.Models;
-using PgStudio.ViewModels;
+using BDClientPB.Models;
+using BDClientPB.ViewModels;
 
-namespace PgStudio.Views;
+namespace BDClientPB.Views;
 
 public sealed class ResultGridBinder : IDisposable
 {

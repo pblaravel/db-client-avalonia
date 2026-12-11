@@ -1,9 +1,9 @@
-using PgStudio.Core.Connections;
-using PgStudio.Core.Data;
-using PgStudio.Core.Postgres;
-using PgStudio.Core.Sql;
+using BDClientPB.Core.Connections;
+using BDClientPB.Core.Data;
+using BDClientPB.Core.Postgres;
+using BDClientPB.Core.Sql;
 
-namespace PgStudio.Tests;
+namespace BDClientPB.Tests;
 
 public class PostgresIntegrationTests
 {
@@ -13,11 +13,11 @@ public class PostgresIntegrationTests
         var profile = new ConnectionProfile
         {
             Name = "integration",
-            Host = Environment.GetEnvironmentVariable("PGSTUDIO_TEST_HOST") ?? "127.0.0.1",
-            Port = int.TryParse(Environment.GetEnvironmentVariable("PGSTUDIO_TEST_PORT"), out var port) ? port : 5432,
-            Database = Environment.GetEnvironmentVariable("PGSTUDIO_TEST_DB") ?? "pgstudio_test",
-            Username = Environment.GetEnvironmentVariable("PGSTUDIO_TEST_USER") ?? "pgstudio",
-            Password = Environment.GetEnvironmentVariable("PGSTUDIO_TEST_PASSWORD") ?? "pgstudio",
+            Host = Environment.GetEnvironmentVariable("BDCLIENTPB_TEST_HOST") ?? "127.0.0.1",
+            Port = int.TryParse(Environment.GetEnvironmentVariable("BDCLIENTPB_TEST_PORT"), out var port) ? port : 5432,
+            Database = Environment.GetEnvironmentVariable("BDCLIENTPB_TEST_DB") ?? "bdclientpb_test",
+            Username = Environment.GetEnvironmentVariable("BDCLIENTPB_TEST_USER") ?? "bdclientpb",
+            Password = Environment.GetEnvironmentVariable("BDCLIENTPB_TEST_PASSWORD") ?? "bdclientpb",
             Ssl = SslChoice.Disable,
         };
 
@@ -32,7 +32,7 @@ public class PostgresIntegrationTests
         }
 
         await using var _ = session;
-        var table = "pgstudio_it_" + Guid.NewGuid().ToString("N")[..8];
+        var table = "bdclientpb_it_" + Guid.NewGuid().ToString("N")[..8];
         var quoted = "public." + SqlIdentifier.Quote(table);
         await session.ExecuteAsync(
             $"create table {quoted} (id int primary key, name text, qty int)",

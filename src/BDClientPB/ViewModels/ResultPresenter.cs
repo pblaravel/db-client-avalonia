@@ -3,11 +3,11 @@ using System.ComponentModel;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PgStudio.Core.Data;
-using PgStudio.Core.Sql;
-using PgStudio.Models;
+using BDClientPB.Core.Data;
+using BDClientPB.Core.Sql;
+using BDClientPB.Models;
 
-namespace PgStudio.ViewModels;
+namespace BDClientPB.ViewModels;
 
 public interface IResultPresenter : INotifyPropertyChanged
 {

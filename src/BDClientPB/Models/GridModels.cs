@@ -1,8 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using PgStudio.Core.Data;
-using PgStudio.Core.Sql;
+using BDClientPB.Core.Data;
+using BDClientPB.Core.Sql;
 
-namespace PgStudio.Models;
+namespace BDClientPB.Models;
 
 public partial class ColumnHeaderModel : ObservableObject
 {

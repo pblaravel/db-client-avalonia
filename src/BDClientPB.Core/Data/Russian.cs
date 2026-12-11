@@ -1,4 +1,4 @@
-namespace PgStudio.Core.Data;
+namespace BDClientPB.Core.Data;
 
 public static class Russian
 {

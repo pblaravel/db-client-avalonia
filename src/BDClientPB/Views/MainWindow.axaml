@@ -1,8 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:PgStudio.ViewModels"
-        xmlns:views="using:PgStudio.Views"
-        x:Class="PgStudio.Views.MainWindow"
+        xmlns:vm="using:BDClientPB.ViewModels"
+        xmlns:views="using:BDClientPB.Views"
+        x:Class="BDClientPB.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="BDClientPB"
         Width="1280"
@@ -49,7 +49,12 @@
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="14,14,14,8" ColumnDefinitions="*,Auto">
                         <TextBlock Text="Подключения" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <Button Grid.Column="1" Classes="add" Content="+" Command="{Binding AddConnectionCommand}" ToolTip.Tip="Новое подключение (Ctrl+N)"/>
+                        <Button Grid.Column="1" Classes="add" Command="{Binding AddConnectionCommand}" ToolTip.Tip="Новое подключение (Ctrl+N)">
+                            <Grid Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Border Width="12" Height="2" CornerRadius="1" Background="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border Width="2" Height="12" CornerRadius="1" Background="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
                     </Grid>
                     <TextBlock DockPanel.Dock="Top"
                                Text="Пока пусто. Нажмите +, чтобы добавить базу."

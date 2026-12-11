@@ -1,11 +1,11 @@
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
-using PgStudio.Core.Connections;
-using PgStudio.ViewModels;
-using PgStudio.Views;
+using BDClientPB.Core.Connections;
+using BDClientPB.ViewModels;
+using BDClientPB.Views;
 
-namespace PgStudio.Services;
+namespace BDClientPB.Services;
 
 public interface IDialogService
 {

@@ -1,12 +1,12 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PgStudio.Core.Connections;
-using PgStudio.Core.Postgres;
-using PgStudio.Core.Sql;
-using PgStudio.Services;
+using BDClientPB.Core.Connections;
+using BDClientPB.Core.Postgres;
+using BDClientPB.Core.Sql;
+using BDClientPB.Services;
 
-namespace PgStudio.ViewModels;
+namespace BDClientPB.ViewModels;
 
 public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, IDisposable
 {

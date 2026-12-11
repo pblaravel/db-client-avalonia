@@ -1,10 +1,10 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PgStudio.Core.Data;
-using PgStudio.Core.Postgres;
-using PgStudio.Services;
+using BDClientPB.Core.Data;
+using BDClientPB.Core.Postgres;
+using BDClientPB.Services;
 
-namespace PgStudio.ViewModels;
+namespace BDClientPB.ViewModels;
 
 public partial class QueryTabViewModel : WorkspaceTabViewModel
 {

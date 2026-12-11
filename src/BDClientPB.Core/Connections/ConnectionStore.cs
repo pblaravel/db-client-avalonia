@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace PgStudio.Core.Connections;
+namespace BDClientPB.Core.Connections;
 
 public sealed class ConnectionFile
 {

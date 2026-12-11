@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace PgStudio.Core.Connections;
+namespace BDClientPB.Core.Connections;
 
 public static class ConnectionStrings
 {

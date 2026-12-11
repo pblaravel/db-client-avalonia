@@ -1,9 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Input;
-using PgStudio.Core.Connections;
-using PgStudio.ViewModels;
+using BDClientPB.Core.Connections;
+using BDClientPB.ViewModels;
 
-namespace PgStudio.Views;
+namespace BDClientPB.Views;
 
 public partial class ConnectionEditorWindow : Window
 {

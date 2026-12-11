@@ -3,9 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using PgStudio.ViewModels;
+using BDClientPB.ViewModels;
 
-namespace PgStudio.Views;
+namespace BDClientPB.Views;
 
 public partial class TableTabView : UserControl
 {

@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace PgStudio.Core.Postgres;
+namespace BDClientPB.Core.Postgres;
 
 public static class DbErrors
 {

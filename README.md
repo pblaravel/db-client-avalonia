@@ -29,13 +29,13 @@ dotnet run --project src/BDClientPB
 Локальная база для проверки:
 
 ```bash
-docker run --name pgstudio-demo -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:16
+docker run --name bdclientpb-demo -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:16
 ```
 
 В диалоге подключения: хост `localhost`, порт `5432`, база `postgres`, пользователь `postgres`, пароль `postgres`.
 
 ## Сборка
 
-- `src/PgStudio.Core` — подключение, SQL и каталог, без UI.
+- `src/BDClientPB.Core` — подключение, SQL и каталог, без UI.
 - `src/BDClientPB` — окно Avalonia. Сборка называется `BDClientPB`.
-- `tests/PgStudio.Tests` — модульные тесты. Интеграционный тест сам пропускается, если на `127.0.0.1:5432` нет базы `pgstudio_test` с пользователем `pgstudio` / `pgstudio`.
+- `tests/BDClientPB.Tests` — модульные тесты. Интеграционный тест сам пропускается, если на `127.0.0.1:5432` нет базы `bdclientpb_test` с пользователем `bdclientpb` / `bdclientpb`.

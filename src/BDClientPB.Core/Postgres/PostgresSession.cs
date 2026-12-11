@@ -1,8 +1,8 @@
 using Npgsql;
-using PgStudio.Core.Connections;
-using PgStudio.Core.Sql;
+using BDClientPB.Core.Connections;
+using BDClientPB.Core.Sql;
 
-namespace PgStudio.Core.Postgres;
+namespace BDClientPB.Core.Postgres;
 
 public sealed class PostgresSession : IDisposable, IAsyncDisposable
 {

@@ -1,9 +1,9 @@
 using Npgsql;
-using PgStudio.Core.Connections;
-using PgStudio.Core.Data;
-using PgStudio.Core.Sql;
+using BDClientPB.Core.Connections;
+using BDClientPB.Core.Data;
+using BDClientPB.Core.Sql;
 
-namespace PgStudio.Tests;
+namespace BDClientPB.Tests;
 
 public class SqlIdentifierTests
 {
@@ -111,7 +111,7 @@ public class ConnectionTests
     [Fact]
     public void Store_strips_unsaved_password_and_restricts_file()
     {
-        var directory = Directory.CreateTempSubdirectory("pgstudio-store");
+        var directory = Directory.CreateTempSubdirectory("bdclientpb-store");
         try
         {
             var path = Path.Combine(directory.FullName, "connections.json");

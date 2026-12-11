@@ -2,7 +2,7 @@ using System.Globalization;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
 
-namespace PgStudio.Converters;
+namespace BDClientPB.Converters;
 
 public sealed class HexToBrushConverter : IValueConverter
 {

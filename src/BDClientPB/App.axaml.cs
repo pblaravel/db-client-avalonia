@@ -1,12 +1,12 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using PgStudio.Core.Connections;
-using PgStudio.Services;
-using PgStudio.ViewModels;
-using PgStudio.Views;
+using BDClientPB.Core.Connections;
+using BDClientPB.Services;
+using BDClientPB.ViewModels;
+using BDClientPB.Views;
 
-namespace PgStudio;
+namespace BDClientPB;
 
 public partial class App : Application
 {

@@ -1,10 +1,10 @@
 using CommunityToolkit.Mvvm.Input;
-using PgStudio.Core.Data;
-using PgStudio.Core.Postgres;
-using PgStudio.Core.Sql;
-using PgStudio.Services;
+using BDClientPB.Core.Data;
+using BDClientPB.Core.Postgres;
+using BDClientPB.Core.Sql;
+using BDClientPB.Services;
 
-namespace PgStudio.ViewModels;
+namespace BDClientPB.ViewModels;
 
 public interface ISessionRegistry
 {
