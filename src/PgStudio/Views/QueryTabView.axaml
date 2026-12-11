@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PgStudio.ViewModels"
+             x:Class="PgStudio.Views.QueryTabView"
+             x:DataType="vm:QueryTabViewModel">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <Grid Margin="12,10,12,8" ColumnDefinitions="*,Auto,Auto,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14"/>
+                <TextBlock Text="Ctrl+Enter" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <Button Grid.Column="1" Classes="primary" Content="{Binding RunLabel}" Command="{Binding ExecuteCommand}" MinWidth="110"/>
+            <Button Grid.Column="2" Classes="ghost" Content="Копировать" Margin="8,0,0,0" Command="{Binding CopySelectedCommand}"/>
+            <Button Grid.Column="3" Classes="ghost" Content="Экспорт" Margin="8,0,0,0" Command="{Binding ExportCommand}"/>
+        </Grid>
+        <StackPanel Grid.Row="1">
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Margin="12,0,12,6"/>
+            <Border Classes="banner" IsVisible="{Binding HasError}">
+                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="#FFD5DE"/>
+            </Border>
+        </StackPanel>
+        <Grid Grid.Row="2" RowDefinitions="2*,6,3*">
+            <TextBox x:Name="Editor" Classes="sql" Text="{Binding Sql}" PlaceholderText="select * from …"/>
+            <GridSplitter Grid.Row="1" ResizeDirection="Rows"/>
+            <Grid Grid.Row="2" RowDefinitions="Auto,*">
+                <TextBlock Text="{Binding Message}" Margin="14,6" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                <DataGrid Grid.Row="1" x:Name="Grid" ItemsSource="{Binding Rows}"/>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,194 @@
+using Npgsql;
+using PgStudio.Core.Connections;
+using PgStudio.Core.Data;
+using PgStudio.Core.Sql;
+
+namespace PgStudio.Tests;
+
+public class SqlIdentifierTests
+{
+    [Fact]
+    public void Quote_wraps_and_escapes()
+    {
+        Assert.Equal("\"public\"", SqlIdentifier.Quote("public"));
+        Assert.Equal("\"weird\"\"name\"", SqlIdentifier.Quote("weird\"name"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("bad\0name")]
+    public void Quote_rejects_invalid(string value)
+    {
+        Assert.Throws<ArgumentException>(() => SqlIdentifier.Quote(value));
+    }
+
+    [Fact]
+    public void EscapeLike_protects_wildcards()
+    {
+        Assert.Equal(@"100\%\_a\\b", SqlIdentifier.EscapeLike(@"100%_a\b"));
+    }
+}
+
+public class TableSqlTests
+{
+    private static readonly ColumnRef[] Columns =
+    [
+        new("id", "integer", false, true, 1),
+        new("name", "text", true, false, 0),
+        new("payload", "bytea", true, false, 0),
+    ];
+
+    [Fact]
+    public void Page_quotes_identifiers_and_keeps_filter_out_of_sql()
+    {
+        var sql = TableSql.Page(new TableRead("public", "order\"items", Columns, "'; drop table x; --", "name", true, 100, 20));
+
+        Assert.Contains("\"public\".\"order\"\"items\"", sql.Text);
+        Assert.Contains("\"name\" desc nulls last", sql.Text);
+        Assert.Contains("\"id\" asc nulls last", sql.Text);
+        Assert.DoesNotContain("drop table", sql.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("bytea", sql.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ilike @q escape '\\'", sql.Text);
+        Assert.Equal(100, sql.Parameters.Single(parameter => parameter.Name == "lim").Value);
+        Assert.Equal(20L, sql.Parameters.Single(parameter => parameter.Name == "off").Value);
+        Assert.Equal("%'; drop table x; --%", sql.Parameters.Single(parameter => parameter.Name == "q").Value);
+    }
+
+    [Fact]
+    public void Unknown_sort_falls_back_to_primary_key()
+    {
+        var sql = TableSql.Page(new TableRead("s", "t", Columns, null, "missing", true, 10, 0));
+        Assert.Contains("\"id\" asc nulls last", sql.Text);
+        Assert.DoesNotContain("desc", sql.Text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Delete_requires_a_key_and_parameterizes_it()
+    {
+        Assert.Equal("delete from \"demo\".\"products\" where \"id\" = @k0 and \"sku\" = @k1", TableSql.Delete("demo", "products", ["id", "sku"]));
+        Assert.Throws<ArgumentException>(() => TableSql.Delete("demo", "products", []));
+    }
+}
+
+public class ConnectionTests
+{
+    [Fact]
+    public void Connection_string_roundtrips_password_and_describe_omits_it()
+    {
+        var profile = new ConnectionProfile
+        {
+            Host = "db.internal",
+            Port = 5433,
+            Database = "shop",
+            Username = "app",
+            Ssl = SslChoice.Require,
+        };
+        var connectionString = ConnectionStrings.Build(profile, "p@ss;word");
+        var parsed = new NpgsqlConnectionStringBuilder(connectionString);
+
+        Assert.Equal("p@ss;word", parsed.Password);
+        Assert.Equal("db.internal", parsed.Host);
+        Assert.Equal(5433, parsed.Port);
+        Assert.Equal(SslMode.Require, parsed.SslMode);
+        Assert.Equal("PgStudio", parsed.ApplicationName);
+        Assert.DoesNotContain("p@ss", ConnectionStrings.Describe(profile));
+    }
+
+    [Fact]
+    public void Validator_reports_missing_fields()
+    {
+        var errors = ConnectionProfileValidator.Validate(new ConnectionProfile
+        {
+            Name = " ",
+            Host = "",
+            Port = 0,
+            Database = "",
+            Username = "",
+        });
+        Assert.Equal(5, errors.Count);
+    }
+
+    [Fact]
+    public void Store_strips_unsaved_password_and_restricts_file()
+    {
+        var directory = Directory.CreateTempSubdirectory("pgstudio-store");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "connections.json");
+            var store = new ConnectionStore(path);
+            var id = Guid.NewGuid();
+            store.Save(
+            [
+                new ConnectionProfile
+                {
+                    Id = id,
+                    Name = "Local",
+                    Host = "localhost",
+                    Database = "app",
+                    Username = "app",
+                    Password = "secret",
+                    SavePassword = false,
+                    Ssl = SslChoice.Prefer,
+                },
+                new ConnectionProfile
+                {
+                    Name = "Saved",
+                    Host = "localhost",
+                    Database = "app",
+                    Username = "app",
+                    Password = "keep-me",
+                    SavePassword = true,
+                },
+            ]);
+
+            var json = File.ReadAllText(path);
+            Assert.DoesNotContain("secret", json);
+            Assert.Contains("keep-me", json);
+            if (!OperatingSystem.IsWindows())
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+
+            var loaded = store.Load();
+            Assert.Equal(2, loaded.Count);
+            Assert.Null(loaded[0].Password);
+            Assert.Equal("keep-me", loaded[1].Password);
+            Assert.Equal(id, loaded[0].Id);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+}
+
+public class FormattingTests
+{
+    [Fact]
+    public void ValueFormatter_renders_scalars()
+    {
+        Assert.Equal("NULL", ValueFormatter.Format(null));
+        Assert.Equal("true", ValueFormatter.Format(true));
+        Assert.Equal("2024-05-01", ValueFormatter.Format(new DateOnly(2024, 5, 1)));
+        Assert.Equal("\\x00ff", ValueFormatter.Format(new byte[] { 0, 255 }));
+        Assert.Contains("bytes", ValueFormatter.Format(new byte[40]));
+        Assert.Equal("{1,NULL}", ValueFormatter.Format(new int?[] { 1, null }));
+    }
+
+    [Fact]
+    public void Csv_quotes_special_cells()
+    {
+        var csv = DelimitedText.Csv(["id", "note"], [["1", "a,b"], ["2", "say \"hi\""]]);
+        Assert.Equal("id,note\n1,\"a,b\"\n2,\"say \"\"hi\"\"\"", csv);
+    }
+
+    [Theory]
+    [InlineData(1, "строка")]
+    [InlineData(2, "строки")]
+    [InlineData(5, "строк")]
+    [InlineData(11, "строк")]
+    [InlineData(21, "строка")]
+    [InlineData(22, "строки")]
+    public void Russian_rows(int count, string word)
+    {
+        Assert.Equal(word, Russian.Rows(count));
+    }
+}

@@ -1,0 +1,67 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PgStudio.ViewModels"
+        x:Class="PgStudio.Views.ConnectionEditorWindow"
+        x:DataType="vm:ConnectionEditorViewModel"
+        Title="{Binding Title}"
+        Width="520"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Sidebar}">
+    <ScrollViewer>
+        <StackPanel Margin="22" Spacing="12">
+            <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock Text="Можно сохранить несколько подключений и переключаться между ними."
+                       Foreground="{DynamicResource Muted}"
+                       TextWrapping="Wrap"/>
+
+            <TextBlock Text="Имя" Foreground="{DynamicResource Muted}"/>
+            <TextBox Classes="field" Text="{Binding Name}" PlaceholderText="Local"/>
+
+            <Grid ColumnDefinitions="*,156" ColumnSpacing="10">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Хост" Foreground="{DynamicResource Muted}"/>
+                    <TextBox Classes="field" Text="{Binding Host}" PlaceholderText="localhost"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Text="Порт" Foreground="{DynamicResource Muted}"/>
+                    <NumericUpDown Classes="field" Minimum="1" Maximum="65535" Increment="1" FormatString="0" Value="{Binding Port}"/>
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="База" Foreground="{DynamicResource Muted}"/>
+                    <TextBox Classes="field" Text="{Binding Database}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Text="Пользователь" Foreground="{DynamicResource Muted}"/>
+                    <TextBox Classes="field" Text="{Binding Username}"/>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="Пароль" Foreground="{DynamicResource Muted}"/>
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBox Classes="field" Text="{Binding Password}" PasswordChar="{Binding PasswordChar}" PlaceholderText="можно оставить пустым"/>
+                <ToggleButton Grid.Column="1" Classes="ghost" Margin="8,0,0,0" Content="Показать" IsChecked="{Binding RevealPassword}"/>
+            </Grid>
+            <CheckBox Content="Запомнить пароль на этом компьютере" IsChecked="{Binding SavePassword}"/>
+
+            <TextBlock Text="SSL" Foreground="{DynamicResource Muted}"/>
+            <ComboBox ItemsSource="{Binding SslOptions}" SelectedItem="{Binding SelectedSsl}" HorizontalAlignment="Stretch"/>
+
+            <Border Classes="banner" Classes.ok="{Binding TestSucceeded}" IsVisible="{Binding TestMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="{Binding TestMessage}" TextWrapping="Wrap"/>
+            </Border>
+
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,8,0,0">
+                <Button Classes="ghost" Content="Проверить" Command="{Binding TestCommand}" IsEnabled="{Binding !IsTesting}"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                    <Button Classes="ghost" Content="Отмена" Click="OnCancel" MinWidth="96"/>
+                    <Button Classes="primary" Content="Сохранить" Click="OnSave" MinWidth="110"/>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

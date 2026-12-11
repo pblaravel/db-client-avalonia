@@ -1,0 +1,58 @@
+using System.Globalization;
+
+namespace PgStudio.Core.Data;
+
+public static class ValueFormatter
+{
+    public const int MaxTextLength = 2000;
+
+    public static string Format(object? value)
+    {
+        switch (value)
+        {
+            case null or DBNull:
+                return "NULL";
+            case bool boolean:
+                return boolean ? "true" : "false";
+            case byte[] bytes:
+                if (bytes.Length > 32)
+                    return $"bytea ({bytes.Length} bytes)";
+                return bytes.Length == 0 ? "" : "\\x" + Convert.ToHexString(bytes).ToLowerInvariant();
+            case DateTime dateTime:
+                return dateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+            case DateTimeOffset dateTimeOffset:
+                return dateTimeOffset.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture);
+            case DateOnly date:
+                return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            case TimeOnly time:
+                return time.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+            case Array array:
+                return FormatArray(array);
+            default:
+                var text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
+                return text.Length > MaxTextLength ? text[..MaxTextLength] + "…" : text;
+        }
+    }
+
+    public static int Compare(object? left, object? right)
+    {
+        if (left is null && right is null)
+            return 0;
+        if (left is null)
+            return 1;
+        if (right is null)
+            return -1;
+        if (left is IComparable comparable && left.GetType() == right.GetType())
+            return comparable.CompareTo(right);
+        return string.Compare(Format(left), Format(right), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string FormatArray(Array array)
+    {
+        var parts = new string[array.Length];
+        for (var i = 0; i < array.Length; i++)
+            parts[i] = Format(array.GetValue(i));
+        var text = "{" + string.Join(",", parts) + "}";
+        return text.Length > MaxTextLength ? text[..MaxTextLength] + "…" : text;
+    }
+}

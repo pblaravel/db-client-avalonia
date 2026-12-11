@@ -1,0 +1,40 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="using:PgStudio.Converters"
+             xmlns:models="using:PgStudio.Models"
+             x:Class="PgStudio.App"
+             RequestedThemeVariant="Dark">
+    <Application.Styles>
+        <Fluent2Theme DensityStyle="Compact">
+            <Fluent2Theme.Palettes>
+                <ColorPaletteResources x:Key="Dark" Accent="#7C6AF2"/>
+                <ColorPaletteResources x:Key="Light" Accent="#5B4ED6"/>
+            </Fluent2Theme.Palettes>
+        </Fluent2Theme>
+        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+        <StyleInclude Source="avares://PgStudio/Styles/AppStyles.axaml"/>
+    </Application.Styles>
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://PgStudio/Styles/Colors.axaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <conv:HexToBrushConverter x:Key="HexToBrush"/>
+            <DataTemplate x:Key="ColumnHeaderTemplate" x:DataType="models:ColumnHeaderModel">
+                <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding DataType}">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock Text="PK"
+                               IsVisible="{Binding IsPrimaryKey}"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource Brand}"
+                               VerticalAlignment="Center"/>
+                    <Border Background="{DynamicResource Line}" CornerRadius="3" Padding="4,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Badge}" FontSize="10" Foreground="{DynamicResource Muted}"/>
+                    </Border>
+                    <TextBlock Text="{Binding SortMark}" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource Brand}"/>
+                </StackPanel>
+            </DataTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
