@@ -6,7 +6,7 @@
     <AssemblyName>PgStudio</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <ApplicationTitle>PgStudio</ApplicationTitle>
+    <ApplicationTitle>BDClientPB</ApplicationTitle>
   </PropertyGroup>
 
   <ItemGroup>

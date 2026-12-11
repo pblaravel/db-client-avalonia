@@ -90,7 +90,7 @@ public class ConnectionTests
         Assert.Equal("db.internal", parsed.Host);
         Assert.Equal(5433, parsed.Port);
         Assert.Equal(SslMode.Require, parsed.SslMode);
-        Assert.Equal("PgStudio", parsed.ApplicationName);
+        Assert.Equal("BDClientPB", parsed.ApplicationName);
         Assert.DoesNotContain("p@ss", ConnectionStrings.Describe(profile));
     }
 
@@ -152,6 +152,29 @@ public class ConnectionTests
             Assert.Null(loaded[0].Password);
             Assert.Equal("keep-me", loaded[1].Password);
             Assert.Equal(id, loaded[0].Id);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Legacy_connection_file_is_copied_once()
+    {
+        var directory = Directory.CreateTempSubdirectory("bdclientpb-store");
+        try
+        {
+            var legacyDir = Path.Combine(directory.FullName, "PgStudio");
+            Directory.CreateDirectory(legacyDir);
+            var legacy = Path.Combine(legacyDir, "connections.json");
+            File.WriteAllText(legacy, "{\"version\":1,\"connections\":[]}");
+            var current = Path.Combine(directory.FullName, "BDClientPB", "connections.json");
+
+            ConnectionStore.MigrateLegacyFile(current, legacy);
+            Assert.True(File.Exists(current));
+            ConnectionStore.MigrateLegacyFile(current, legacy);
+            Assert.Equal("{\"version\":1,\"connections\":[]}", File.ReadAllText(current));
         }
         finally
         {

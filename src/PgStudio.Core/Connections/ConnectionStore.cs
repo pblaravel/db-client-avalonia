@@ -29,7 +29,23 @@ public sealed class ConnectionStore
     public static string DefaultPath()
     {
         var root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        return Path.Combine(root, "PgStudio", "connections.json");
+        var current = Path.Combine(root, "BDClientPB", "connections.json");
+        MigrateLegacyFile(current, Path.Combine(root, "PgStudio", "connections.json"));
+        return current;
+    }
+
+    internal static void MigrateLegacyFile(string current, string legacy)
+    {
+        if (File.Exists(current) || !File.Exists(legacy))
+            return;
+
+        var directory = Path.GetDirectoryName(current);
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
+
+        File.Copy(legacy, current);
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(current, UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
 
     public string PathToFile => _path;

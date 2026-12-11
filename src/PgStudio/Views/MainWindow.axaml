@@ -4,7 +4,7 @@
         xmlns:views="using:PgStudio.Views"
         x:Class="PgStudio.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="PgStudio"
+        Title="BDClientPB"
         Width="1280"
         Height="820"
         MinWidth="960"
@@ -35,7 +35,7 @@
                         </Grid>
                     </Border>
                     <StackPanel VerticalAlignment="Center" Spacing="0">
-                        <TextBlock Text="PgStudio" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="BDClientPB" FontSize="16" FontWeight="SemiBold"/>
                         <TextBlock Text="PostgreSQL" FontSize="11" Foreground="{DynamicResource Muted}"/>
                     </StackPanel>
                     <Button Classes="primary" Content="SQL" Command="{Binding NewQueryCommand}" Margin="8,0,0,0" ToolTip.Tip="Новый запрос к выбранной базе"/>
@@ -191,7 +191,7 @@
                     </ContentControl>
 
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" MaxWidth="460" IsVisible="{Binding ShowWelcome}">
-                        <TextBlock Text="PgStudio" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                        <TextBlock Text="BDClientPB" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center"/>
                         <TextBlock Text="Клиент PostgreSQL. Добавьте одно или несколько подключений, откройте таблицу и смотрите данные."
                                    TextWrapping="Wrap"
                                    TextAlignment="Center"

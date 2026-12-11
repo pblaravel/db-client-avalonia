@@ -17,7 +17,7 @@ public static class ConnectionStrings
             Timeout = 15,
             CommandTimeout = 30,
             Pooling = true,
-            ApplicationName = "PgStudio",
+            ApplicationName = "BDClientPB",
             IncludeErrorDetail = true,
         };
         return builder.ConnectionString;
