@@ -11,7 +11,7 @@
         MinHeight="640"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource Bg}"
-        Icon="avares://PgStudio/Assets/icon.png">
+        Icon="avares://BDClientPB/Assets/icon.png">
     <Window.KeyBindings>
         <KeyBinding Gesture="F5" Command="{Binding RefreshSelectedCommand}"/>
         <KeyBinding Gesture="Ctrl+N" Command="{Binding AddConnectionCommand}"/>

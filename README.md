@@ -23,7 +23,7 @@
 ```bash
 dotnet build
 dotnet test
-dotnet run --project src/PgStudio
+dotnet run --project src/BDClientPB
 ```
 
 Локальная база для проверки:
@@ -37,5 +37,5 @@ docker run --name pgstudio-demo -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d po
 ## Сборка
 
 - `src/PgStudio.Core` — подключение, SQL и каталог, без UI.
-- `src/PgStudio` — окно Avalonia.
+- `src/BDClientPB` — окно Avalonia. Сборка называется `BDClientPB`.
 - `tests/PgStudio.Tests` — модульные тесты. Интеграционный тест сам пропускается, если на `127.0.0.1:5432` нет базы `pgstudio_test` с пользователем `pgstudio` / `pgstudio`.

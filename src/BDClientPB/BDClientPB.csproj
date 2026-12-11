@@ -3,7 +3,9 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>PgStudio</RootNamespace>
-    <AssemblyName>PgStudio</AssemblyName>
+    <AssemblyName>BDClientPB</AssemblyName>
+    <AssemblyTitle>BDClientPB</AssemblyTitle>
+    <Product>BDClientPB</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationTitle>BDClientPB</ApplicationTitle>

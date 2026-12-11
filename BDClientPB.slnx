@@ -1,7 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/PgStudio.Core/PgStudio.Core.csproj" />
-    <Project Path="src/PgStudio/PgStudio.csproj" />
+    <Project Path="src/BDClientPB/BDClientPB.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PgStudio.Tests/PgStudio.Tests.csproj" />
