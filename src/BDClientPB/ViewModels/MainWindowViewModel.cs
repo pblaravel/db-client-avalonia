@@ -349,7 +349,7 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
         switch (SelectedTab)
         {
             case TableTabViewModel table:
-                await table.LoadAsync();
+                await table.RefreshAsync();
                 break;
             case QueryTabViewModel query:
                 await query.ExecuteAsync();

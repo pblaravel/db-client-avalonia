@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Npgsql;
 using BDClientPB.Core.Connections;
 using BDClientPB.Core.Sql;
@@ -133,6 +134,15 @@ public sealed class PostgresSession : IDisposable, IAsyncDisposable
         };
     }
 
+    public async Task<IReadOnlyList<ColumnRef>> LoadStructureAsync(string schema, string table, CancellationToken cancellationToken)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        var columns = await LoadColumnsAsync(connection, schema, table, cancellationToken).ConfigureAwait(false);
+        if (columns.Count == 0)
+            throw new InvalidOperationException($"«{schema}.{table}» не найдена или в ней нет колонок.");
+        return columns;
+    }
+
     public async Task<int> DeleteAsync(
         string schema,
         string table,
@@ -163,11 +173,16 @@ public sealed class PostgresSession : IDisposable, IAsyncDisposable
         return affected;
     }
 
-    public async Task<QueryExecution> ExecuteAsync(string sql, int maxRows, CancellationToken cancellationToken)
+    public async Task<QueryExecution> ExecuteAsync(
+        string sql,
+        int maxRows,
+        CancellationToken cancellationToken,
+        bool readOnly = false)
     {
         if (maxRows < 1)
             maxRows = 1;
 
+        var started = Stopwatch.GetTimestamp();
         await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         var notices = new List<string>();
         connection.Notice += (_, args) =>
@@ -176,36 +191,82 @@ public sealed class PostgresSession : IDisposable, IAsyncDisposable
                 notices.Add(args.Notice.MessageText);
         };
 
-        await using var command = new NpgsqlCommand(sql, connection) { CommandTimeout = 60 };
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        QueryExecution? result = null;
-        do
+        NpgsqlTransaction? transaction = null;
+        try
         {
-            if (reader.FieldCount == 0)
-                continue;
-            if (result is not null)
+            if (readOnly)
             {
-                result.HasMoreResults = true;
-                break;
+                transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+                await using var mode = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction)
+                {
+                    CommandTimeout = 15,
+                };
+                await mode.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            result = await ReadResultAsync(reader, maxRows, cancellationToken).ConfigureAwait(false);
-        }
-        while (await reader.NextResultAsync(cancellationToken).ConfigureAwait(false));
-
-        var notice = notices.Count == 0 ? null : string.Join("\n", notices);
-        if (result is null)
-        {
-            return new QueryExecution
+            QueryExecution result;
+            await using (var command = new NpgsqlCommand(sql, connection, transaction) { CommandTimeout = 60 })
+            await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
             {
-                HasResultSet = false,
-                RowsAffected = reader.RecordsAffected,
-                Notice = notice,
-            };
-        }
+                QueryExecution? grid = null;
+                do
+                {
+                    if (reader.FieldCount == 0)
+                        continue;
+                    if (grid is not null)
+                    {
+                        grid.HasMoreResults = true;
+                        break;
+                    }
 
-        result.Notice = notice;
-        return result;
+                    grid = await ReadResultAsync(reader, maxRows, cancellationToken).ConfigureAwait(false);
+                }
+                while (await reader.NextResultAsync(cancellationToken).ConfigureAwait(false));
+
+                var notice = notices.Count == 0 ? null : string.Join("\n", notices);
+                if (grid is null)
+                {
+                    result = new QueryExecution
+                    {
+                        HasResultSet = false,
+                        RowsAffected = reader.RecordsAffected,
+                        Notice = notice,
+                    };
+                }
+                else
+                {
+                    grid.Notice = notice;
+                    result = grid;
+                }
+            }
+
+            if (transaction is not null)
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+            result.Elapsed = Stopwatch.GetElapsedTime(started);
+            return result;
+        }
+        catch
+        {
+            if (transaction is not null)
+            {
+                try
+                {
+                    await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollback)
+                {
+                    Trace.WriteLine("Rollback failed: " + rollback.Message);
+                }
+            }
+
+            throw;
+        }
+        finally
+        {
+            if (transaction is not null)
+                await transaction.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     public void Dispose() => _dataSource.Dispose();
@@ -298,10 +359,12 @@ public sealed class PostgresSession : IDisposable, IAsyncDisposable
         const string columnsSql = """
             select a.attname,
                    pg_catalog.format_type(a.atttypid, a.atttypmod),
-                   a.attnotnull
+                   a.attnotnull,
+                   pg_catalog.pg_get_expr(d.adbin, d.adrelid)
             from pg_catalog.pg_attribute a
             join pg_catalog.pg_class c on c.oid = a.attrelid
             join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+            left join pg_catalog.pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
             where n.nspname = @schema
               and c.relname = @table
               and a.attnum > 0
@@ -346,7 +409,8 @@ public sealed class PostgresSession : IDisposable, IAsyncDisposable
                 columnReader.GetString(1),
                 !columnReader.GetBoolean(2),
                 ordinal >= 0,
-                ordinal >= 0 ? ordinal + 1 : 0));
+                ordinal >= 0 ? ordinal + 1 : 0,
+                columnReader.IsDBNull(3) ? null : columnReader.GetString(3)));
         }
 
         return columns;

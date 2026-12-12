@@ -201,6 +201,10 @@
                                    TextWrapping="Wrap"
                                    TextAlignment="Center"
                                    Foreground="{DynamicResource Muted}"/>
+                        <TextBlock Text="Ctrl+N — подключение, F5 — обновить, SQL и Ctrl+Enter — запрос. Новые запросы по умолчанию только читают данные."
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   Foreground="{DynamicResource Muted}"/>
                         <Button Classes="primary" Content="Добавить подключение" Command="{Binding AddConnectionCommand}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
                     </StackPanel>
 
@@ -210,7 +214,7 @@
                                 MaxWidth="420"
                                 IsVisible="{Binding ShowOpenHint}">
                         <TextBlock Text="Откройте таблицу" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Выберите таблицу слева, чтобы посмотреть строки, или нажмите SQL и выполните запрос. Подключений может быть несколько — у каждой свой цвет."
+                        <TextBlock Text="Выберите таблицу слева, чтобы посмотреть строки и структуру, или нажмите SQL и выполните запрос. Подключений может быть несколько — у каждой свой цвет."
                                    TextWrapping="Wrap"
                                    TextAlignment="Center"
                                    Foreground="{DynamicResource Muted}"/>

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.Input;
 using BDClientPB.Core.Data;
 using BDClientPB.Core.Postgres;
@@ -61,8 +62,17 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private string? _hint;
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private bool _deleteSupported;
 
+    public ObservableCollection<StructureRow> Structure { get; } = [];
+    public ObservableCollection<CellPreview> PreviewCells { get; } = [];
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private bool _showStructure;
+
+    public string StructureButtonLabel => ShowStructure ? "Данные" : "Структура";
+    public bool ShowPreview => SelectedCount == 1 && !ShowStructure;
     public string PageLabel => TotalKnown && PageCount > 0 ? $"{Page} из {PageCount}" : Page.ToString();
-    public int PageCount => TotalKnown ? Math.Max(1, (int)Math.Ceiling(TotalRows / (double)PageSize)) : 0;
+    public long PageCount => !TotalKnown || PageSize < 1
+        ? 0
+        : Math.Max(1, TotalRows / PageSize + (TotalRows % PageSize == 0 ? 0 : 1));
     public bool CanGoPrevious => Page > 1 && !IsLoading;
     public bool CanGoNext => !IsLoading && (TotalKnown ? Page * (long)PageSize < TotalRows : Rows.Count == PageSize);
     public string RangeLabel
@@ -112,9 +122,19 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
         OnPropertyChanged(nameof(ShowDeleteHint));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(CanCopy));
+        OnPropertyChanged(nameof(ShowPreview));
+        RebuildPreview();
         DeleteSelectedCommand.NotifyCanExecuteChanged();
         CopySelectedCommand.NotifyCanExecuteChanged();
         ExportSelectedCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnShowStructureChanged(bool value)
+    {
+        OnPropertyChanged(nameof(StructureButtonLabel));
+        OnPropertyChanged(nameof(ShowPreview));
+        if (value)
+            _ = LoadStructureAsync();
     }
 
     protected override void OnRowsReplaced()
@@ -133,10 +153,8 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
         }
 
         _loadedOnce = true;
-        _loadCts?.Cancel();
-        _loadCts?.Dispose();
-        _loadCts = new CancellationTokenSource();
-        var cancellationToken = _loadCts.Token;
+        var cts = StartOperation();
+        var cancellationToken = cts.Token;
         var version = ++_loadVersion;
         IsLoading = true;
         Error = null;
@@ -187,8 +205,51 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
         }
         finally
         {
+            FinishOperation(cts, version);
+        }
+    }
+
+    public async Task LoadStructureAsync()
+    {
+        var session = _sessions.TryGet(ConnectionId);
+        if (session is null)
+        {
+            Error = "Подключение закрыто.";
+            return;
+        }
+
+        var cts = StartOperation();
+        var version = ++_loadVersion;
+        IsLoading = true;
+        Error = null;
+        try
+        {
+            var columns = await session.LoadStructureAsync(Schema, TableName, cts.Token);
+            if (version != _loadVersion)
+                return;
+
+            Structure.Clear();
+            foreach (var column in columns)
+            {
+                Structure.Add(new StructureRow(
+                    column.Name,
+                    column.DataType,
+                    column.IsNullable ? "NULL" : "NOT NULL",
+                    column.IsPrimaryKey ? "PK " + column.PrimaryKeyOrdinal : "",
+                    string.IsNullOrWhiteSpace(column.DefaultExpression) ? "—" : column.DefaultExpression));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
             if (version == _loadVersion)
-                IsLoading = false;
+                Error = DbErrors.Humanize(exception);
+        }
+        finally
+        {
+            FinishOperation(cts, version);
         }
     }
 
@@ -208,8 +269,16 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
     }
 
     [RelayCommand]
+    private void ToggleStructure() => ShowStructure = !ShowStructure;
+
+    [RelayCommand]
+    public Task RefreshAsync() => ShowStructure ? LoadStructureAsync() : LoadAsync();
+
+    [RelayCommand]
     private async Task ApplyFilterAsync()
     {
+        if (ShowStructure)
+            ShowStructure = false;
         Page = 1;
         await LoadAsync();
     }
@@ -320,8 +389,49 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
         NextPageCommand.NotifyCanExecuteChanged();
     }
 
-    public void Cancel()
+    public void Cancel() => _loadCts?.Cancel();
+
+    private CancellationTokenSource StartOperation()
     {
-        _loadCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        var previous = _loadCts;
+        _loadCts = cts;
+        previous?.Cancel();
+        return cts;
+    }
+
+    private void FinishOperation(CancellationTokenSource cts, int version)
+    {
+        if (version == _loadVersion)
+            IsLoading = false;
+        if (ReferenceEquals(_loadCts, cts))
+            _loadCts = null;
+        cts.Dispose();
+    }
+
+    private void RebuildPreview()
+    {
+        PreviewCells.Clear();
+        if (SelectedCount != 1)
+            return;
+
+        var row = SelectedRows[0];
+        for (var i = 0; i < Headers.Count && i < row.Raw.Length; i++)
+        {
+            var name = Headers[i].Name;
+            var isNull = row.IsNull[i];
+            var value = ValueFormatter.FormatPreview(row.Raw[i]);
+            PreviewCells.Add(new CellPreview
+            {
+                Name = name,
+                Value = value,
+                IsNull = isNull,
+                CopyCommand = new AsyncRelayCommand(async () =>
+                {
+                    await _clipboard.SetTextAsync(isNull ? "" : value);
+                    Hint = isNull ? $"«{name}»: пустое значение." : $"Скопировано: {name}.";
+                }),
+            });
+        }
     }
 }

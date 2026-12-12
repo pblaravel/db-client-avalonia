@@ -9,6 +9,10 @@ public static class DbErrors
         if (exception is PostgresException postgres)
         {
             var builder = new System.Text.StringBuilder(postgres.MessageText);
+            if (!string.IsNullOrWhiteSpace(postgres.SqlState))
+                builder.Append(" [").Append(postgres.SqlState).Append(']');
+            if (postgres.Position > 0)
+                builder.Append('\n').Append("Позиция в запросе: ").Append(postgres.Position);
             if (!string.IsNullOrWhiteSpace(postgres.Detail))
                 builder.Append('\n').Append(postgres.Detail);
             if (!string.IsNullOrWhiteSpace(postgres.Hint))
@@ -22,6 +26,8 @@ public static class DbErrors
     public static string Humanize(Exception exception)
     {
         var raw = Format(exception);
+        if (IsReadOnlyViolation(exception))
+            return "Запрос отклонён: включён режим «Только чтение». Снимите флажок, чтобы изменять данные.\n" + raw;
         if (IsAuthFailure(exception) || raw.Contains("password authentication failed", StringComparison.OrdinalIgnoreCase))
             return "Неверный пароль или пользователь.\n" + raw;
         if (raw.Contains("Failed to connect", StringComparison.OrdinalIgnoreCase)
@@ -32,6 +38,17 @@ public static class DbErrors
             && raw.Contains("does not exist", StringComparison.OrdinalIgnoreCase))
             return "База не найдена.\n" + raw;
         return raw;
+    }
+
+    public static bool IsReadOnlyViolation(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException postgres && postgres.SqlState == PostgresErrorCodes.ReadOnlySqlTransaction)
+                return true;
+        }
+
+        return false;
     }
 
     public static bool IsAuthFailure(Exception exception)

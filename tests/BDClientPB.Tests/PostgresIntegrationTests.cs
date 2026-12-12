@@ -64,6 +64,14 @@ public class PostgresIntegrationTests
             Assert.Equal(2, descending.Rows[0][0]);
             Assert.Null(descending.Rows[0][1]);
 
+            var structure = await session.LoadStructureAsync("public", table, CancellationToken.None);
+            Assert.Contains(structure, column => column.Name == "id" && column.IsPrimaryKey && !column.IsNullable);
+            Assert.Contains(structure, column => column.Name == "name" && column.IsNullable);
+
+            var rejected = await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
+                session.ExecuteAsync($"delete from {quoted} where id = 1", 10, CancellationToken.None, readOnly: true));
+            Assert.Equal(Npgsql.PostgresErrorCodes.ReadOnlySqlTransaction, rejected.SqlState);
+
             var affected = await session.DeleteAsync("public", table, ["id"], [[2]], CancellationToken.None);
             Assert.Equal(1, affected);
         }

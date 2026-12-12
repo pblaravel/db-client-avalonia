@@ -5,8 +5,13 @@ namespace BDClientPB.Core.Data;
 public static class ValueFormatter
 {
     public const int MaxTextLength = 2000;
+    public const int MaxPreviewLength = 100_000;
 
-    public static string Format(object? value)
+    public static string Format(object? value) => FormatLimited(value, MaxTextLength);
+
+    public static string FormatPreview(object? value) => FormatLimited(value, MaxPreviewLength);
+
+    private static string FormatLimited(object? value, int maxLength)
     {
         switch (value)
         {
@@ -27,10 +32,9 @@ public static class ValueFormatter
             case TimeOnly time:
                 return time.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
             case Array array:
-                return FormatArray(array);
+                return Limit(FormatArray(array, maxLength), maxLength);
             default:
-                var text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
-                return text.Length > MaxTextLength ? text[..MaxTextLength] + "…" : text;
+                return Limit(Convert.ToString(value, CultureInfo.InvariantCulture) ?? "", maxLength);
         }
     }
 
@@ -47,12 +51,18 @@ public static class ValueFormatter
         return string.Compare(Format(left), Format(right), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string FormatArray(Array array)
+    private static string FormatArray(Array array, int maxLength)
     {
         var parts = new string[array.Length];
         for (var i = 0; i < array.Length; i++)
-            parts[i] = Format(array.GetValue(i));
-        var text = "{" + string.Join(",", parts) + "}";
-        return text.Length > MaxTextLength ? text[..MaxTextLength] + "…" : text;
+            parts[i] = FormatLimited(array.GetValue(i), maxLength);
+        return "{" + string.Join(",", parts) + "}";
+    }
+
+    private static string Limit(string text, int maxLength)
+    {
+        if (maxLength < 1 || text.Length <= maxLength)
+            return text;
+        return text[..maxLength] + "…";
     }
 }

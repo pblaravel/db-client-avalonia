@@ -1,6 +1,7 @@
 using Npgsql;
 using BDClientPB.Core.Connections;
 using BDClientPB.Core.Data;
+using BDClientPB.Core.Postgres;
 using BDClientPB.Core.Sql;
 
 namespace BDClientPB.Tests;
@@ -194,6 +195,34 @@ public class FormattingTests
         Assert.Equal("\\x00ff", ValueFormatter.Format(new byte[] { 0, 255 }));
         Assert.Contains("bytes", ValueFormatter.Format(new byte[40]));
         Assert.Equal("{1,NULL}", ValueFormatter.Format(new int?[] { 1, null }));
+    }
+
+    [Fact]
+    public void Preview_keeps_text_that_the_grid_truncates()
+    {
+        var text = new string('a', ValueFormatter.MaxTextLength + 20);
+        Assert.EndsWith("…", ValueFormatter.Format(text));
+        Assert.Equal(text, ValueFormatter.FormatPreview(text));
+    }
+
+    [Fact]
+    public void Duration_uses_milliseconds_then_seconds()
+    {
+        Assert.Equal("250 мс", DurationText.Format(TimeSpan.FromMilliseconds(250)));
+        Assert.Equal("1.50 с", DurationText.Format(TimeSpan.FromMilliseconds(1500)));
+    }
+
+    [Fact]
+    public void Humanize_explains_read_only_transaction()
+    {
+        var exception = new PostgresException(
+            "cannot execute DELETE in a read-only transaction",
+            "ERROR",
+            "ERROR",
+            PostgresErrorCodes.ReadOnlySqlTransaction);
+        var text = DbErrors.Humanize(exception);
+        Assert.Contains("Только чтение", text);
+        Assert.Contains(PostgresErrorCodes.ReadOnlySqlTransaction, text);
     }
 
     [Fact]

@@ -4,14 +4,20 @@
              x:Class="BDClientPB.Views.QueryTabView"
              x:DataType="vm:QueryTabViewModel">
     <Grid RowDefinitions="Auto,Auto,*,Auto">
-        <Grid Margin="12,10,12,8" ColumnDefinitions="*,Auto,Auto,Auto">
+        <Grid Margin="12,10,12,8" ColumnDefinitions="*,Auto,Auto,Auto,Auto">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14"/>
-                <TextBlock Text="Ctrl+Enter" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                <TextBlock Text="Ctrl+Enter · до 1000 строк · 60 с" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
             </StackPanel>
-            <Button Grid.Column="1" Classes="primary" Content="{Binding RunLabel}" Command="{Binding ExecuteCommand}" MinWidth="110"/>
-            <Button Grid.Column="2" Classes="ghost" Content="Копировать" Margin="8,0,0,0" Command="{Binding CopySelectedCommand}"/>
-            <Button Grid.Column="3" Classes="ghost" Content="Экспорт" Margin="8,0,0,0" Command="{Binding ExportCommand}"/>
+            <CheckBox Grid.Column="1"
+                      Content="Только чтение"
+                      IsChecked="{Binding ReadOnly}"
+                      VerticalAlignment="Center"
+                      Margin="0,0,8,0"
+                      ToolTip.Tip="Транзакция READ ONLY. Снимите флажок, чтобы изменять данные."/>
+            <Button Grid.Column="2" Classes="primary" Content="{Binding RunLabel}" Command="{Binding ExecuteCommand}" MinWidth="110"/>
+            <Button Grid.Column="3" Classes="ghost" Content="Копировать" Margin="8,0,0,0" Command="{Binding CopySelectedCommand}"/>
+            <Button Grid.Column="4" Classes="ghost" Content="Экспорт" Margin="8,0,0,0" Command="{Binding ExportCommand}"/>
         </Grid>
         <StackPanel Grid.Row="1">
             <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Margin="12,0,12,6"/>

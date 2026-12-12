@@ -3,15 +3,16 @@
              xmlns:vm="using:BDClientPB.ViewModels"
              x:Class="BDClientPB.Views.TableTabView"
              x:DataType="vm:TableTabViewModel">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
-        <Grid Margin="12,10,12,8" ColumnDefinitions="*,Auto,Auto,Auto">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+        <Grid Margin="12,10,12,8" ColumnDefinitions="*,Auto,Auto,Auto,Auto">
             <TextBox Classes="search"
                      PlaceholderText="Фильтр по значениям, Enter — искать"
                      Text="{Binding FilterText}"
                      KeyDown="OnFilterKeyDown"/>
             <Button Grid.Column="1" Classes="primary" Content="Найти" Margin="8,0,0,0" Command="{Binding ApplyFilterCommand}"/>
             <Button Grid.Column="2" Classes="ghost" Content="Сброс" Margin="8,0,0,0" Command="{Binding ClearFilterCommand}"/>
-            <Button Grid.Column="3" Classes="ghost" Content="Обновить" Margin="8,0,0,0" Command="{Binding ApplyFilterCommand}" ToolTip.Tip="F5"/>
+            <Button Grid.Column="3" Classes="ghost" Content="Обновить" Margin="8,0,0,0" Command="{Binding RefreshCommand}" ToolTip.Tip="F5, текущая страница сохраняется"/>
+            <Button Grid.Column="4" Classes="ghost" Content="{Binding StructureButtonLabel}" Margin="8,0,0,0" Command="{Binding ToggleStructureCommand}" ToolTip.Tip="Колонки, ключ и значение по умолчанию"/>
         </Grid>
 
         <Grid Grid.Row="1" Margin="12,0,12,8" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
@@ -52,6 +53,59 @@
                        Foreground="{DynamicResource Muted}"/>
         </StackPanel>
 
-        <DataGrid Grid.Row="4" x:Name="Grid" ItemsSource="{Binding Rows}"/>
+        <Grid Grid.Row="4">
+            <DataGrid x:Name="Grid" ItemsSource="{Binding Rows}" IsVisible="{Binding !ShowStructure}"/>
+            <Border Margin="12,0,12,8" Padding="8" CornerRadius="8" Background="{DynamicResource Panel}" IsVisible="{Binding ShowStructure}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="180,180,110,70,*" Margin="4,2,4,6">
+                        <TextBlock Text="Колонка" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="1" Text="Тип" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="2" Text="NULL" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="3" Text="Ключ" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="4" Text="По умолчанию" FontWeight="SemiBold"/>
+                    </Grid>
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding Structure}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:StructureRow">
+                                    <Grid ColumnDefinitions="180,180,110,70,*" Margin="4,3">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding DataType}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Nullability}"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding Key}" Foreground="{DynamicResource Brand}"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding DefaultValue}" TextTrimming="CharacterEllipsis"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="5"
+                Margin="12,0,12,12"
+                Padding="10"
+                CornerRadius="8"
+                Background="{DynamicResource Panel}"
+                IsVisible="{Binding ShowPreview}"
+                MaxHeight="200">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Выбранная строка" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <ScrollViewer>
+                    <ItemsControl ItemsSource="{Binding PreviewCells}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CellPreview">
+                                <Grid ColumnDefinitions="160,*,Auto" Margin="0,2">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" Margin="8,0" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="2" Classes="ghost" Content="Копировать" Command="{Binding CopyCommand}" Padding="8,2"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
     </Grid>
 </UserControl>

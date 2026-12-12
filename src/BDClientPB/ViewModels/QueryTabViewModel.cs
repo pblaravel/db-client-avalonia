@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using BDClientPB.Core.Data;
@@ -42,6 +43,7 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel
     [ObservableProperty] private string _sql;
     [ObservableProperty] private string? _message;
     [ObservableProperty] private bool _messageIsError;
+    [ObservableProperty] private bool _readOnly = true;
 
     public string RunLabel => IsLoading ? "Отмена" : "Выполнить";
     public bool CanCopy => SelectedCount > 0;
@@ -71,6 +73,8 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel
             return;
         }
 
+        var readOnly = ReadOnly;
+
         var session = _sessions.TryGet(ConnectionId);
         if (session is null)
         {
@@ -85,26 +89,29 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel
             return;
         }
 
-        _runCts?.Cancel();
-        _runCts?.Dispose();
-        _runCts = new CancellationTokenSource();
-        var cancellationToken = _runCts.Token;
+        var cts = new CancellationTokenSource();
+        var previous = _runCts;
+        _runCts = cts;
+        previous?.Cancel();
+        var cancellationToken = cts.Token;
         var version = ++_runVersion;
+        var started = Stopwatch.GetTimestamp();
         IsLoading = true;
         Error = null;
-        Message = "Выполняется…";
+        Message = readOnly ? "Выполняется в режиме только чтение…" : "Выполняется…";
         MessageIsError = false;
         try
         {
-            var result = await session.ExecuteAsync(Sql, MaxRows, cancellationToken);
+            var result = await session.ExecuteAsync(Sql, MaxRows, cancellationToken, readOnly);
             if (version != _runVersion)
                 return;
 
+            var elapsed = DurationText.Format(result.Elapsed);
             if (!result.HasResultSet)
             {
                 ClearGrid();
                 var affected = result.RowsAffected < 0 ? 0 : result.RowsAffected;
-                Message = JoinMessage($"Готово · {affected} {Russian.Rows(affected)}.", result.Notice);
+                Message = JoinMessage(WithMode($"Готово · {affected} {Russian.Rows(affected)} · {elapsed}", readOnly), result.Notice);
                 return;
             }
 
@@ -113,30 +120,36 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel
             SetHeaders(result.Columns);
             ReplaceRows(result.Rows);
             var summary = result.Truncated
-                ? $"Показаны первые {result.Rows.Count} {Russian.Rows(result.Rows.Count)}."
-                : $"{result.Rows.Count} {Russian.Rows(result.Rows.Count)}.";
+                ? $"Показаны первые {result.Rows.Count} {Russian.Rows(result.Rows.Count)}"
+                : $"{result.Rows.Count} {Russian.Rows(result.Rows.Count)}";
             if (result.HasMoreResults)
-                summary += " Показан первый набор результатов.";
-            Message = JoinMessage(summary, result.Notice);
+                summary += ". Показан первый набор результатов";
+            Message = JoinMessage(WithMode($"{summary} · {elapsed}", readOnly), result.Notice);
         }
         catch (OperationCanceledException)
         {
             if (version == _runVersion)
-                Message = "Запрос отменён.";
+                Message = "Запрос отменён · " + DurationText.Format(Stopwatch.GetElapsedTime(started));
         }
         catch (Exception exception)
         {
             if (version != _runVersion)
                 return;
             Error = DbErrors.Humanize(exception);
-            Message = null;
+            Message = DurationText.Format(Stopwatch.GetElapsedTime(started));
         }
         finally
         {
             if (version == _runVersion)
                 IsLoading = false;
+            if (ReferenceEquals(_runCts, cts))
+                _runCts = null;
+            cts.Dispose();
         }
     }
+
+    private static string WithMode(string text, bool readOnly) =>
+        readOnly ? "Только чтение · " + text : text;
 
     public override void SortBy(string columnName)
     {

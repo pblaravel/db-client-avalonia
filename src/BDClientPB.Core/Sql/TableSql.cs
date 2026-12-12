@@ -15,7 +15,8 @@ public sealed record ColumnRef(
     string DataType,
     bool IsNullable,
     bool IsPrimaryKey,
-    int PrimaryKeyOrdinal);
+    int PrimaryKeyOrdinal,
+    string? DefaultExpression = null);
 
 public sealed record TableRequest(
     string Schema,
@@ -58,6 +59,7 @@ public sealed class QueryExecution
     public bool HasMoreResults { get; set; }
     public int RowsAffected { get; init; }
     public string? Notice { get; set; }
+    public TimeSpan Elapsed { get; set; }
 }
 
 public static class TableSql
