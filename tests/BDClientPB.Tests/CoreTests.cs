@@ -108,6 +108,42 @@ public class TableSqlTests
     }
 }
 
+public class SchemaTreeTests
+{
+    [Fact]
+    public void Build_splits_views_and_attaches_indexes_to_their_table()
+    {
+        var objects = new SchemaObject[]
+        {
+            new("public", "orders", DbObjectKind.Table),
+            new("public", "customer_totals", DbObjectKind.View),
+            new("demo", "products", DbObjectKind.Table),
+        };
+        var indexes = new IndexInfo[]
+        {
+            new("public", "orders", "orders_customer_idx", false, false, "customer_id"),
+            new("public", "orders", "orders_pkey", true, true, "id"),
+            new("demo", "products", "products_sku_key", true, false, "sku"),
+        };
+
+        var groups = SchemaTree.Build(objects, indexes);
+
+        Assert.Equal(["demo · таблицы", "public · таблицы", "public · представления"],
+            groups.Select(group => group.Schema + " · " + group.KindLabel).ToArray());
+
+        var orders = groups.Single(group => group.Schema == "public" && group.KindLabel == "таблицы").Relations.Single();
+        Assert.Equal(["orders_customer_idx", "orders_pkey"], orders.Indexes.Select(index => index.Name).ToArray());
+        Assert.True(orders.Indexes.Single(index => index.Name == "orders_pkey").IsPrimary);
+        Assert.True(orders.Indexes.Single(index => index.Name == "orders_pkey").IsUnique);
+        Assert.Equal("id", orders.Indexes.Single(index => index.Name == "orders_pkey").Columns);
+
+        var views = groups.Single(group => group.KindLabel == "представления").Relations;
+        Assert.Equal("customer_totals", views.Single().Name);
+        Assert.Empty(views.Single().Indexes);
+        Assert.Equal(DbObjectKind.View, views.Single().Kind);
+    }
+}
+
 public class ConnectionTests
 {
     [Fact]

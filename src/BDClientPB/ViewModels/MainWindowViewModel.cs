@@ -133,7 +133,6 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
             if (cts.IsCancellationRequested)
                 return;
 
-            var catalog = await session.LoadCatalogAsync(cts.Token);
             var committed = false;
             lock (_sessionGate)
             {
@@ -151,7 +150,7 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
             if (!committed)
                 return;
 
-            item.ApplyCatalog(catalog);
+            await PublishCatalogAsync(item, cts.Token);
             lock (_sessionGate)
             {
                 if (!_sessions.ContainsKey(item.Id))
@@ -210,13 +209,12 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
 
     public async Task RefreshSchemaAsync(ConnectionItemViewModel item)
     {
-        if (!_sessions.TryGetValue(item.Id, out var session))
+        if (!_sessions.ContainsKey(item.Id))
             return;
         try
         {
             item.IsConnecting = true;
-            var catalog = await session.LoadCatalogAsync(CancellationToken.None);
-            item.ApplyCatalog(catalog);
+            await PublishCatalogAsync(item, CancellationToken.None);
             item.Error = null;
             StatusText = $"Список таблиц обновлён · {item.Name}";
             MarkActiveRelations();
@@ -449,6 +447,17 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
     {
         foreach (var tab in Tabs.Where(tab => tab.ConnectionId == connectionId).ToList())
             CloseTab(tab);
+    }
+
+    private async Task PublishCatalogAsync(ConnectionItemViewModel item, CancellationToken cancellationToken)
+    {
+        if (!_sessions.TryGetValue(item.Id, out var session))
+            return;
+        var catalog = await session.LoadCatalogAsync(cancellationToken);
+        var indexes = await session.LoadIndexesAsync(cancellationToken);
+        if (cancellationToken.IsCancellationRequested)
+            return;
+        item.ApplyCatalog(catalog, indexes);
     }
 
     private void MarkActiveRelations()

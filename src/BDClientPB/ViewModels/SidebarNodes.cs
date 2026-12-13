@@ -37,11 +37,34 @@ public partial class RelationNode : ObservableObject
     public DbObjectKind Kind { get; }
     public bool IsView { get; }
     public string Mark { get; }
+    public IReadOnlyList<IndexNode> Indexes { get; private set; } = [];
     public string QualifiedName => $"{Schema}.{Name}";
     public IRelayCommand OpenCommand { get; }
     public IRelayCommand CopyNameCommand { get; }
     public IRelayCommand PrefillCommand { get; }
     [ObservableProperty] private bool _isActive;
+
+    public void SetIndexes(IReadOnlyList<IndexInfo> indexes)
+    {
+        Indexes = indexes.Select(index => new IndexNode(index)).ToArray();
+    }
+}
+
+public sealed class IndexNode
+{
+    public IndexNode(IndexInfo index)
+    {
+        Name = index.Name;
+        Columns = index.Columns;
+        IsUnique = index.IsUnique;
+        IsPrimary = index.IsPrimary;
+    }
+
+    public string Name { get; }
+    public string Columns { get; }
+    public bool IsUnique { get; }
+    public bool IsPrimary { get; }
+    public string Badge => IsPrimary ? "ключ" : IsUnique ? "уникальный" : "индекс";
 }
 
 public partial class ConnectionItemViewModel : ObservableObject
@@ -95,25 +118,26 @@ public partial class ConnectionItemViewModel : ObservableObject
         OnPropertyChanged(nameof(Color));
     }
 
-    public void ApplyCatalog(IReadOnlyList<SchemaObject> objects)
+    public void ApplyCatalog(IReadOnlyList<SchemaObject> objects, IReadOnlyList<IndexInfo> indexes)
     {
         _schemas.Clear();
-        SchemaBucket? current = null;
-        foreach (var item in objects)
+        foreach (var group in SchemaTree.Build(objects, indexes))
         {
-            if (current is null || current.Name != item.Schema)
+            var bucket = new SchemaBucket(group.Schema, group.KindLabel);
+            foreach (var relation in group.Relations)
             {
-                current = new SchemaBucket(item.Schema);
-                _schemas.Add(current);
+                var node = new RelationNode(
+                    relation.Schema,
+                    relation.Name,
+                    relation.Kind,
+                    _owner.OpenRelation,
+                    _owner.CopyRelationName,
+                    _owner.PrefillRelation);
+                node.SetIndexes(relation.Indexes);
+                bucket.Relations.Add(node);
             }
 
-            current.Relations.Add(new RelationNode(
-                item.Schema,
-                item.Name,
-                item.Kind,
-                _owner.OpenRelation,
-                _owner.CopyRelationName,
-                _owner.PrefillRelation));
+            _schemas.Add(bucket);
         }
 
         TableCount = objects.Count;
@@ -143,15 +167,30 @@ public partial class ConnectionItemViewModel : ObservableObject
         var filter = FilterText.Trim();
         foreach (var bucket in _schemas)
         {
-            var relations = bucket.Relations.Where(relation =>
-                filter.Length == 0
-                || relation.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                || relation.Schema.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
+            var relations = new List<(RelationNode Relation, IReadOnlyList<IndexNode> Indexes)>();
+            foreach (var relation in bucket.Relations)
+            {
+                var relationMatches = filter.Length == 0
+                    || relation.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                    || relation.Schema.Contains(filter, StringComparison.OrdinalIgnoreCase);
+                var indexes = relationMatches
+                    ? relation.Indexes
+                    : relation.Indexes.Where(index =>
+                        index.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                        || index.Columns.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (relationMatches || indexes.Count > 0)
+                    relations.Add((relation, indexes));
+            }
+
             if (relations.Count == 0)
                 continue;
-            Nodes.Add(new SchemaGroupNode { Name = bucket.Name, Count = relations.Count });
-            foreach (var relation in relations)
+            Nodes.Add(new SchemaGroupNode { Name = $"{bucket.Name} · {bucket.KindLabel}", Count = relations.Count });
+            foreach (var (relation, indexes) in relations)
+            {
                 Nodes.Add(relation);
+                foreach (var index in indexes)
+                    Nodes.Add(index);
+            }
         }
     }
 
@@ -173,9 +212,10 @@ public partial class ConnectionItemViewModel : ObservableObject
     [RelayCommand]
     private Task RemoveAsync() => _owner.RemoveAsync(this);
 
-    private sealed class SchemaBucket(string name)
+    private sealed class SchemaBucket(string name, string kindLabel)
     {
         public string Name { get; } = name;
+        public string KindLabel { get; } = kindLabel;
         public List<RelationNode> Relations { get; } = [];
     }
 }

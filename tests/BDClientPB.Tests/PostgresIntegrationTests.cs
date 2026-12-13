@@ -87,9 +87,30 @@ public class PostgresIntegrationTests
 
             var affected = await session.DeleteAsync("public", table, ["id"], [[2]], CancellationToken.None);
             Assert.Equal(1, affected);
+
+            var view = table + "_v";
+            var viewSql = "create view " + SqlIdentifier.Quote(view) + " as select id, name from " + quoted;
+            await session.ExecuteAsync(viewSql, 10, CancellationToken.None);
+            await session.ExecuteAsync(
+                "create unique index " + SqlIdentifier.Quote(table + "_name_key") + " on " + quoted + " (name)",
+                10,
+                CancellationToken.None);
+
+            var listed = await session.LoadCatalogAsync(CancellationToken.None);
+            Assert.Contains(listed, item => item.Schema == "public" && item.Name == view && item.Kind == DbObjectKind.View);
+            var indexes = await session.LoadIndexesAsync(CancellationToken.None);
+            var nameKey = Assert.Single(indexes, index => index.Schema == "public" && index.Table == table && index.Name == table + "_name_key");
+            Assert.True(nameKey.IsUnique);
+            Assert.False(nameKey.IsPrimary);
+            Assert.Contains("name", nameKey.Columns);
+            var tree = SchemaTree.Build(listed, indexes);
+            Assert.Contains(tree, group => group.KindLabel == "представления" && group.Relations.Any(relation => relation.Name == view));
+            Assert.Contains(tree, group => group.KindLabel == "таблицы" && group.Relations.Any(relation =>
+                relation.Name == table && relation.Indexes.Any(index => index.Name == table + "_name_key")));
         }
         finally
         {
+            await session.ExecuteAsync("drop view if exists " + SqlIdentifier.Quote(table + "_v"), 10, CancellationToken.None);
             await session.ExecuteAsync($"drop table if exists {quoted}", 10, CancellationToken.None);
         }
     }

@@ -78,6 +78,56 @@ public sealed class PostgresSession : IDisposable, IAsyncDisposable
         return objects;
     }
 
+    public async Task<IReadOnlyList<IndexInfo>> LoadIndexesAsync(CancellationToken cancellationToken)
+    {
+        const string sql = """
+            select n.nspname,
+                   t.relname,
+                   ic.relname,
+                   ix.indisunique,
+                   ix.indisprimary,
+                   case
+                       when exists (
+                           select 1
+                           from generate_subscripts(ix.indkey, 1) as k
+                           where ix.indkey[k] = 0
+                       )
+                       then pg_catalog.pg_get_indexdef(ix.indexrelid)
+                       else coalesce((
+                           select string_agg(pg_catalog.pg_get_indexdef(ix.indexrelid, k, true), ', ' order by k)
+                           from generate_subscripts(ix.indkey, 1) as k
+                       ), '')
+                   end
+            from pg_catalog.pg_index ix
+            join pg_catalog.pg_class t on t.oid = ix.indrelid
+            join pg_catalog.pg_class ic on ic.oid = ix.indexrelid
+            join pg_catalog.pg_namespace n on n.oid = t.relnamespace
+            where t.relkind in ('r', 'p', 'm', 'f')
+              and n.nspname <> 'pg_catalog'
+              and n.nspname <> 'information_schema'
+              and n.nspname not like 'pg_toast%'
+              and n.nspname not like 'pg_temp%'
+            order by n.nspname, t.relname, ic.relname
+            """;
+
+        var indexes = new List<IndexInfo>();
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand(sql, connection) { CommandTimeout = 30 };
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            indexes.Add(new IndexInfo(
+                reader.GetString(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.GetBoolean(3),
+                reader.GetBoolean(4),
+                reader.GetString(5)));
+        }
+
+        return indexes;
+    }
+
     public async Task<TableSlice> LoadTableAsync(TableRequest request, CancellationToken cancellationToken)
     {
         await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);

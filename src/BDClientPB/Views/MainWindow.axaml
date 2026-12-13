@@ -116,7 +116,7 @@
                         <TextBox DockPanel.Dock="Top"
                                  Classes="search"
                                  Margin="12,0,12,8"
-                                 PlaceholderText="Поиск таблиц"
+                                 PlaceholderText="Поиск таблиц и представлений"
                                  Text="{Binding SelectedConnection.FilterText}"
                                  IsVisible="{Binding SelectedConnection.IsConnected}"/>
                         <StackPanel DockPanel.Dock="Top" Margin="14,8,14,8" Spacing="8" IsVisible="{Binding !SelectedConnection.IsConnected}">
@@ -144,9 +144,18 @@
                                                     <TextBlock Text="{Binding Mark}" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Brand}"/>
                                                 </Border>
                                                 <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Column="2" Text="view" IsVisible="{Binding IsView}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="2" Text="представление" IsVisible="{Binding IsView}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                             </Grid>
                                         </Button>
+                                    </DataTemplate>
+                                    <DataTemplate DataType="vm:IndexNode" x:DataType="vm:IndexNode">
+                                        <StackPanel Margin="36,1,12,3" Spacing="0">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Badge}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="8,0,0,0"/>
+                                            </Grid>
+                                            <TextBlock Text="{Binding Columns}" FontSize="11" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.DataTemplates>
                             </ItemsControl>
