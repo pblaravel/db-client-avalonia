@@ -15,7 +15,7 @@
             <Button Grid.Column="4" Classes="ghost" Content="{Binding StructureButtonLabel}" Margin="8,0,0,0" Command="{Binding ToggleStructureCommand}" ToolTip.Tip="Колонки, ключ и значение по умолчанию"/>
         </Grid>
 
-        <Grid Grid.Row="1" Margin="12,0,12,8" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
+        <Grid Grid.Row="1" Margin="12,0,12,8" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto">
             <Button Classes="ghost" Content="◀" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPrevious}" Width="36"/>
             <TextBlock Grid.Column="1" Text="{Binding PageLabel}" VerticalAlignment="Center" Margin="10,0" MinWidth="64"/>
             <Button Grid.Column="2" Classes="ghost" Content="▶" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNext}" Width="36" HorizontalAlignment="Left"/>
@@ -26,7 +26,9 @@
                       SelectedItem="{Binding PageSize}"
                       HorizontalAlignment="Right"
                       Margin="0,0,8,0"/>
-            <Button Grid.Column="5" Classes="ghost" Content="Экспорт страницы" Command="{Binding ExportPageCommand}"/>
+            <Button Grid.Column="5" Classes="primary" Content="Добавить строку" Margin="0,0,8,0" Command="{Binding InsertRowCommand}" IsVisible="{Binding CanInsert}" ToolTip.Tip="Только для таблиц. Представления остаются только для чтения."/>
+            <Button Grid.Column="6" Classes="ghost" Content="Экспорт страницы" Command="{Binding ExportPageCommand}"/>
+            <TextBlock Grid.Column="5" Text="Только чтение" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsVisible="{Binding IsView}" HorizontalAlignment="Right" Margin="0,0,8,0"/>
         </Grid>
 
         <Border Grid.Row="2" Margin="12,0,12,8" Padding="8" CornerRadius="8" Background="{DynamicResource Panel}" IsVisible="{Binding HasSelection}">

@@ -69,6 +69,43 @@ public class TableSqlTests
         Assert.Equal("delete from \"demo\".\"products\" where \"id\" = @k0 and \"sku\" = @k1", TableSql.Delete("demo", "products", ["id", "sku"]));
         Assert.Throws<ArgumentException>(() => TableSql.Delete("demo", "products", []));
     }
+
+    [Fact]
+    public void Insert_quotes_columns_and_casts_parameters()
+    {
+        var sql = TableSql.Insert("public", "order\"items",
+        [
+            new InsertAssignment("id", "integer", false, "4"),
+            new InsertAssignment("name", "text", true, null),
+            new InsertAssignment("note", "character varying(40)", false, ""),
+        ]);
+
+        Assert.Contains("insert into \"public\".\"order\"\"items\"", sql.Text);
+        Assert.Contains("\"id\"", sql.Text);
+        Assert.Contains("cast(@v0 as integer)", sql.Text);
+        Assert.Contains("cast(@v1 as text)", sql.Text);
+        Assert.Contains("cast(@v2 as character varying(40))", sql.Text);
+        Assert.Equal("4", sql.Parameters[0].Value);
+        Assert.Equal(DBNull.Value, sql.Parameters[1].Value);
+        Assert.Equal("", sql.Parameters[2].Value);
+    }
+
+    [Fact]
+    public void Insert_without_columns_uses_default_values()
+    {
+        var sql = TableSql.Insert("public", "customers", []);
+        Assert.Equal("insert into \"public\".\"customers\" default values", sql.Text);
+        Assert.Empty(sql.Parameters);
+    }
+
+    [Fact]
+    public void Insert_rejects_a_type_that_is_not_a_catalog_type_name()
+    {
+        Assert.Throws<ArgumentException>(() => TableSql.Insert("public", "customers",
+        [
+            new InsertAssignment("id", "integer); drop table customers; --", false, "1"),
+        ]));
+    }
 }
 
 public class ConnectionTests

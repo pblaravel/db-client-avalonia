@@ -21,6 +21,7 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
     private int _loadVersion;
     private bool _loadedOnce;
     private IReadOnlyList<string> _keyColumns = [];
+    private IReadOnlyList<ColumnRef> _columns = [];
 
     public TableTabViewModel(
         Guid connectionId,
@@ -89,6 +90,7 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
     }
 
     public string DeleteLabel => $"Удалить {SelectedCount} {Russian.Noun(SelectedCount, "строку", "строки", "строк")}";
+    public bool CanInsert => !IsView && !IsLoading;
     public bool CanDeleteSelected => DeleteSupported && SelectedCount > 0 && !IsLoading;
     public bool ShowDeleteHint => SelectedCount > 0 && !DeleteSupported;
     public string DeleteHint => IsView
@@ -111,7 +113,9 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
     protected override void OnLoadingChanged()
     {
         NotifyPaging();
+        OnPropertyChanged(nameof(CanInsert));
         ExportPageCommand.NotifyCanExecuteChanged();
+        InsertRowCommand.NotifyCanExecuteChanged();
         DeleteSelectedCommand.NotifyCanExecuteChanged();
     }
 
@@ -180,6 +184,7 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
                 return;
 
             SetHeaders(slice.Columns);
+            _columns = slice.Columns;
             _keyColumns = slice.Columns.Where(column => column.IsPrimaryKey)
                 .OrderBy(column => column.PrimaryKeyOrdinal)
                 .Select(column => column.Name)
@@ -307,6 +312,55 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
             return;
         Page++;
         await LoadAsync();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInsert))]
+    private async Task InsertRowAsync()
+    {
+        if (IsView || !CanInsert)
+            return;
+
+        if (_columns.Count == 0)
+        {
+            var sessionForColumns = _sessions.TryGet(ConnectionId);
+            if (sessionForColumns is null)
+            {
+                Error = "Подключение закрыто.";
+                return;
+            }
+
+            try
+            {
+                _columns = await sessionForColumns.LoadStructureAsync(Schema, TableName, CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                Error = DbErrors.Humanize(exception);
+                return;
+            }
+        }
+
+        var assignments = await _dialogs.AskInsertAsync($"{Schema}.{TableName}", _columns);
+        if (assignments is null)
+            return;
+
+        var session = _sessions.TryGet(ConnectionId);
+        if (session is null)
+        {
+            Error = "Подключение закрыто.";
+            return;
+        }
+
+        try
+        {
+            var affected = await session.InsertAsync(Schema, TableName, assignments, CancellationToken.None);
+            Hint = $"Добавлено: {affected} {Russian.Rows(affected)}.";
+            await LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            Error = DbErrors.Humanize(exception);
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanDeleteSelected))]

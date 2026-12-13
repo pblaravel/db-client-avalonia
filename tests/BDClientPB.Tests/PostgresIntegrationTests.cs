@@ -72,6 +72,19 @@ public class PostgresIntegrationTests
                 session.ExecuteAsync($"delete from {quoted} where id = 1", 10, CancellationToken.None, readOnly: true));
             Assert.Equal(Npgsql.PostgresErrorCodes.ReadOnlySqlTransaction, rejected.SqlState);
 
+            var inserted = await session.InsertAsync("public", table,
+            [
+                new InsertAssignment("id", "integer", false, "9"),
+                new InsertAssignment("name", "text", false, "zeta"),
+                new InsertAssignment("qty", "integer", true, null),
+            ], CancellationToken.None);
+            Assert.Equal(1, inserted);
+            var afterInsert = await session.LoadTableAsync(
+                new TableRequest("public", table, "zeta", null, false, 50, 0),
+                CancellationToken.None);
+            Assert.Equal(1, afterInsert.TotalCount);
+            Assert.Equal("zeta", ValueFormatter.Format(afterInsert.Rows[0][1]));
+
             var affected = await session.DeleteAsync("public", table, ["id"], [[2]], CancellationToken.None);
             Assert.Equal(1, affected);
         }

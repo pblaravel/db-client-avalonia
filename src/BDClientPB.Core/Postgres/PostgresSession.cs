@@ -143,6 +143,20 @@ public sealed class PostgresSession : IDisposable, IAsyncDisposable
         return columns;
     }
 
+    public async Task<int> InsertAsync(
+        string schema,
+        string table,
+        IReadOnlyList<InsertAssignment> assignments,
+        CancellationToken cancellationToken)
+    {
+        var sql = TableSql.Insert(schema, table, assignments);
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand(sql.Text, connection) { CommandTimeout = 30 };
+        foreach (var parameter in sql.Parameters)
+            command.Parameters.AddWithValue(parameter.Name, parameter.Value);
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<int> DeleteAsync(
         string schema,
         string table,

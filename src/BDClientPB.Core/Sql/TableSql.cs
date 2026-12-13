@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace BDClientPB.Core.Sql;
 
@@ -38,6 +39,8 @@ public sealed record TableRead(
     long Offset);
 
 public sealed record SqlParameter(string Name, object Value);
+
+public sealed record InsertAssignment(string Column, string DataType, bool IsNull, string? Text);
 
 public sealed record BuiltSql(string Text, IReadOnlyList<SqlParameter> Parameters);
 
@@ -119,6 +122,47 @@ public static class TableSql
 
     public static bool IsFilterable(ColumnRef column) =>
         !column.DataType.Contains("bytea", StringComparison.OrdinalIgnoreCase);
+
+    public static BuiltSql Insert(string schema, string table, IReadOnlyList<InsertAssignment> assignments)
+    {
+        var target = SqlIdentifier.Quote(schema) + "." + SqlIdentifier.Quote(table);
+        if (assignments.Count == 0)
+            return new BuiltSql("insert into " + target + " default values", []);
+
+        var columns = new StringBuilder();
+        var values = new StringBuilder();
+        var parameters = new List<SqlParameter>();
+        for (var i = 0; i < assignments.Count; i++)
+        {
+            var assignment = assignments[i];
+            if (!IsSafeTypeName(assignment.DataType))
+                throw new ArgumentException($"Тип «{assignment.DataType}» нельзя подставить в INSERT.", nameof(assignments));
+
+            if (i > 0)
+            {
+                columns.Append(", ");
+                values.Append(", ");
+            }
+
+            columns.Append(SqlIdentifier.Quote(assignment.Column));
+            values.Append("cast(@v");
+            values.Append(i);
+            values.Append(" as ");
+            values.Append(assignment.DataType);
+            values.Append(')');
+            parameters.Add(new SqlParameter("v" + i, assignment.IsNull ? DBNull.Value : assignment.Text ?? ""));
+        }
+
+        return new BuiltSql(
+            "insert into " + target + " (" + columns + ") values (" + values + ")",
+            parameters);
+    }
+
+    internal static bool IsSafeTypeName(string dataType) => SafeTypeName.IsMatch(dataType);
+
+    private static readonly Regex SafeTypeName = new(
+        @"^(?:[A-Za-z_][A-Za-z0-9_]*)(?:\s+[A-Za-z_][A-Za-z0-9_]*){0,4}(?:\(\d+(?:\s*,\s*\d+)?\))?(?:\[\])*$",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static IReadOnlyList<ColumnRef> RequireColumns(TableRead read)
     {

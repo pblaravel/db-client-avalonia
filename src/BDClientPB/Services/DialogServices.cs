@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using BDClientPB.Core.Connections;
+using BDClientPB.Core.Sql;
 using BDClientPB.ViewModels;
 using BDClientPB.Views;
 
@@ -12,6 +13,7 @@ public interface IDialogService
     Task<ConnectionProfile?> EditConnectionAsync(ConnectionProfile draft, bool isNew);
     Task<bool> ConfirmAsync(string title, string message, string confirmText, bool danger = false);
     Task<string?> AskPasswordAsync(string connectionName);
+    Task<IReadOnlyList<InsertAssignment>?> AskInsertAsync(string relation, IReadOnlyList<ColumnRef> columns);
     Task<bool> SaveTextFileAsync(string suggestedFileName, string content);
 }
 
@@ -43,6 +45,15 @@ public sealed class AvaloniaDialogService : IDialogService, IClipboardService
         var window = new ConfirmWindow();
         window.Configure(title, message, confirmText, danger);
         return await window.ShowDialog<bool>(_owner);
+    }
+
+    public async Task<IReadOnlyList<InsertAssignment>?> AskInsertAsync(string relation, IReadOnlyList<ColumnRef> columns)
+    {
+        var window = new InsertRowWindow
+        {
+            DataContext = new InsertRowViewModel(relation, columns),
+        };
+        return await window.ShowDialog<IReadOnlyList<InsertAssignment>?>(_owner);
     }
 
     public async Task<string?> AskPasswordAsync(string connectionName)
