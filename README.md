@@ -62,4 +62,6 @@ docker run --name bdclientpb-demo -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d 
 - `docs/architecture.md` — устройство для разработчиков.
 - `CONTRIBUTING.md` — как собрать проект и куда класть изменения.
 
-Лицензия пока не выбрана: использование кода третьими лицами не разрешено, пока в репозитории не появится файл `LICENSE`.
+## Лицензия
+
+Код распространяется по лицензии MIT. Полный текст — в файле [LICENSE](LICENSE). Copyright (c) 2026 Petru Bantis.
