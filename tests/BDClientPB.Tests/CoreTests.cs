@@ -3,6 +3,7 @@ using BDClientPB.Core.Connections;
 using BDClientPB.Core.Data;
 using BDClientPB.Core.Postgres;
 using BDClientPB.Core.Sql;
+using BDClientPB.Core.Workspaces;
 
 namespace BDClientPB.Tests;
 
@@ -315,5 +316,47 @@ public class FormattingTests
     public void Russian_rows(int count, string word)
     {
         Assert.Equal(word, Russian.Rows(count));
+    }
+}
+
+public class WorkspaceSwitcherTests
+{
+    [Fact]
+    public void Switching_connection_restores_its_tabs_and_selection()
+    {
+        var switcher = new WorkspaceSwitcher<string>();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+
+        switcher.Activate(first);
+        switcher.Open("orders");
+        switcher.Open("sql");
+        switcher.Select("orders");
+
+        switcher.Activate(second);
+        switcher.Open("users");
+        Assert.Equal(["users"], switcher.VisibleTabs);
+        Assert.Equal("users", switcher.SelectedTab);
+
+        switcher.Activate(first);
+        Assert.Equal(["orders", "sql"], switcher.VisibleTabs);
+        Assert.Equal("orders", switcher.SelectedTab);
+        Assert.Equal(["users"], switcher.TabsOf(second));
+
+        Assert.True(switcher.Close("orders"));
+        Assert.Equal(["sql"], switcher.VisibleTabs);
+        Assert.Equal("sql", switcher.SelectedTab);
+
+        switcher.Forget(first);
+        Assert.Null(switcher.ActiveConnectionId);
+        Assert.Empty(switcher.VisibleTabs);
+        Assert.Equal(["users"], switcher.TabsOf(second));
+    }
+
+    [Fact]
+    public void Open_without_an_active_connection_is_rejected()
+    {
+        var switcher = new WorkspaceSwitcher<string>();
+        Assert.Throws<InvalidOperationException>(() => switcher.Open("sql"));
     }
 }

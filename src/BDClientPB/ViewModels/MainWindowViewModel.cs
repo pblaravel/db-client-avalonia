@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using BDClientPB.Core.Connections;
 using BDClientPB.Core.Postgres;
 using BDClientPB.Core.Sql;
+using BDClientPB.Core.Workspaces;
 using BDClientPB.Services;
 
 namespace BDClientPB.ViewModels;
@@ -16,6 +17,7 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
     private readonly Dictionary<Guid, PostgresSession> _sessions = [];
     private readonly Dictionary<Guid, CancellationTokenSource> _connectCts = [];
     private readonly object _sessionGate = new();
+    private readonly WorkspaceSwitcher<WorkspaceTabViewModel> _workspaces = new();
     private int _queryNumber;
 
     public MainWindowViewModel(ConnectionStore store, IDialogService dialogs)
@@ -67,7 +69,8 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
                 Connections.Add(new ConnectionItemViewModel(profile, this));
             StatusText = Connections.Count == 0
                 ? "Добавьте подключение к PostgreSQL"
-                : "Выберите подключение слева";
+                : "Выберите подключение сверху";
+            SelectedConnection = Connections.FirstOrDefault();
         }
         catch (Exception exception)
         {
@@ -81,6 +84,9 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
     {
         foreach (var connection in Connections)
             connection.IsSelected = connection == value;
+        if (value is not null)
+            _workspaces.Activate(value.Id);
+        SyncVisibleTabs();
         OnPropertyChanged(nameof(HasSelectedConnection));
         RefreshChrome();
     }
@@ -291,10 +297,11 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
             return;
 
         var key = $"{connection.Id}|{node.Schema}|{node.Name}";
-        var existing = Tabs.OfType<TableTabViewModel>().FirstOrDefault(tab => tab.Key == key);
+        var existing = _workspaces.TabsOf(connection.Id).OfType<TableTabViewModel>().FirstOrDefault(tab => tab.Key == key);
         if (existing is not null)
         {
-            SelectedTab = existing;
+            _workspaces.Select(existing);
+            SyncVisibleTabs();
             return;
         }
 
@@ -310,8 +317,8 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
             _clipboard,
             SelectTab,
             CloseTab);
-        Tabs.Add(tab);
-        SelectedTab = tab;
+        _workspaces.Open(tab);
+        SyncVisibleTabs();
         _ = tab.LoadAsync();
     }
 
@@ -370,7 +377,7 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
     {
         foreach (var cts in _connectCts.Values)
             cts.Cancel();
-        foreach (var tab in Tabs)
+        foreach (var tab in _workspaces.AllTabs)
         {
             if (tab is TableTabViewModel table)
                 table.Cancel();
@@ -424,11 +431,15 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
             _clipboard,
             SelectTab,
             CloseTab);
-        Tabs.Add(tab);
-        SelectedTab = tab;
+        _workspaces.Open(tab);
+        SyncVisibleTabs();
     }
 
-    private void SelectTab(WorkspaceTabViewModel tab) => SelectedTab = tab;
+    private void SelectTab(WorkspaceTabViewModel tab)
+    {
+        _workspaces.Select(tab);
+        SelectedTab = tab;
+    }
 
     private void CloseTab(WorkspaceTabViewModel tab)
     {
@@ -436,17 +447,32 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
             table.Cancel();
         if (tab is QueryTabViewModel query)
             query.Cancel();
-        var index = Tabs.IndexOf(tab);
-        Tabs.Remove(tab);
-        if (SelectedTab == tab)
-            SelectedTab = Tabs.Count == 0 ? null : Tabs[Math.Clamp(index, 0, Tabs.Count - 1)];
-        MarkActiveRelations();
+        _workspaces.Close(tab);
+        SyncVisibleTabs();
     }
 
     private void CloseTabsFor(Guid connectionId)
     {
-        foreach (var tab in Tabs.Where(tab => tab.ConnectionId == connectionId).ToList())
-            CloseTab(tab);
+        foreach (var tab in _workspaces.TabsOf(connectionId))
+        {
+            if (tab is TableTabViewModel table)
+                table.Cancel();
+            if (tab is QueryTabViewModel query)
+                query.Cancel();
+        }
+
+        _workspaces.Forget(connectionId);
+        if (SelectedConnection?.Id == connectionId)
+            SyncVisibleTabs();
+    }
+
+    private void SyncVisibleTabs()
+    {
+        Tabs.Clear();
+        foreach (var tab in _workspaces.VisibleTabs)
+            Tabs.Add(tab);
+        SelectedTab = _workspaces.SelectedTab;
+        MarkActiveRelations();
     }
 
     private async Task PublishCatalogAsync(ConnectionItemViewModel item, CancellationToken cancellationToken)

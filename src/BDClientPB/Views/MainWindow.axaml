@@ -44,73 +44,64 @@
             </Grid>
         </Border>
 
+        <Border DockPanel.Dock="Top" Height="42" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="add" Margin="8,0" Command="{Binding AddConnectionCommand}" ToolTip.Tip="Новое подключение (Ctrl+N)">
+                    <Grid Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border Width="12" Height="2" CornerRadius="1" Background="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border Width="2" Height="12" CornerRadius="1" Background="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                </Button>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Connections}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ConnectionItemViewModel">
+                                <Button Classes="tab"
+                                        Classes.active="{Binding IsSelected}"
+                                        Command="{Binding SelectCommand}"
+                                        ToolTip.Tip="{Binding Endpoint}">
+                                    <Button.ContextFlyout>
+                                        <MenuFlyout>
+                                            <MenuItem Header="Подключиться" Command="{Binding SelectCommand}" IsVisible="{Binding !IsConnected}"/>
+                                            <MenuItem Header="Отключиться" Command="{Binding DisconnectCommand}" IsVisible="{Binding IsConnected}"/>
+                                            <MenuItem Header="Обновить список" Command="{Binding RefreshCommand}" IsEnabled="{Binding IsConnected}"/>
+                                            <Separator/>
+                                            <MenuItem Header="Изменить" Command="{Binding EditCommand}"/>
+                                            <MenuItem Header="Дублировать" Command="{Binding DuplicateCommand}"/>
+                                            <MenuItem Header="Удалить" Command="{Binding RemoveCommand}"/>
+                                        </MenuFlyout>
+                                    </Button.ContextFlyout>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Classes="status-dot"
+                                                Classes.on="{Binding IsConnected}"
+                                                Classes.busy="{Binding IsConnecting}"
+                                                Classes.bad="{Binding HasError}"/>
+                                        <Border Width="8" Height="8" CornerRadius="4" Background="{Binding Color, Converter={StaticResource HexToBrush}}"/>
+                                        <TextBlock Text="{Binding Name}" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
         <Grid ColumnDefinitions="300,6,*">
             <Border Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
                 <DockPanel>
-                    <Grid DockPanel.Dock="Top" Margin="14,14,14,8" ColumnDefinitions="*,Auto">
-                        <TextBlock Text="Подключения" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <Button Grid.Column="1" Classes="add" Command="{Binding AddConnectionCommand}" ToolTip.Tip="Новое подключение (Ctrl+N)">
-                            <Grid Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Border Width="12" Height="2" CornerRadius="1" Background="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                <Border Width="2" Height="12" CornerRadius="1" Background="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Button>
-                    </Grid>
+                    <TextBlock DockPanel.Dock="Top" Text="Объекты" FontWeight="SemiBold" Margin="14,14,14,8"/>
                     <TextBlock DockPanel.Dock="Top"
-                               Text="Пока пусто. Нажмите +, чтобы добавить базу."
+                               Text="Нажмите + сверху, чтобы добавить базу."
                                Margin="14,0,14,8"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Muted}"
                                IsVisible="{Binding !HasConnections}"/>
-                    <Border DockPanel.Dock="Top" MaxHeight="230" Margin="0,0,0,8" IsVisible="{Binding HasConnections}">
-                        <ScrollViewer>
-                            <ItemsControl ItemsSource="{Binding Connections}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:ConnectionItemViewModel">
-                                        <Grid Margin="8,4" ColumnDefinitions="*,Auto">
-                                            <Button Grid.ColumnSpan="2"
-                                                    Classes="conn-card"
-                                                    Classes.selected="{Binding IsSelected}"
-                                                    Command="{Binding SelectCommand}">
-                                                <Grid ColumnDefinitions="Auto,*" Margin="0,0,26,0">
-                                                    <Border Width="4" CornerRadius="2" Margin="0,2,10,2" Background="{Binding Color, Converter={StaticResource HexToBrush}}"/>
-                                                    <StackPanel Grid.Column="1" Spacing="2">
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <Border Classes="status-dot"
-                                                                    Classes.on="{Binding IsConnected}"
-                                                                    Classes.busy="{Binding IsConnecting}"
-                                                                    Classes.bad="{Binding HasError}"/>
-                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                        </StackPanel>
-                                                        <TextBlock Text="{Binding Endpoint}" FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
-                                                        <TextBlock Text="{Binding TreeCaption}" FontSize="11" Foreground="{DynamicResource Muted}"/>
-                                                        <TextBlock Text="{Binding Error}"
-                                                                   FontSize="12"
-                                                                   Foreground="{DynamicResource Danger}"
-                                                                   TextWrapping="Wrap"
-                                                                   IsVisible="{Binding HasError}"/>
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Button>
-                                            <Button Grid.Column="1" Classes="icon" Margin="0,8,8,0" VerticalAlignment="Top" ZIndex="1" Content="···" ToolTip.Tip="Действия">
-                                                <Button.Flyout>
-                                                    <MenuFlyout>
-                                                        <MenuItem Header="Подключиться" Command="{Binding SelectCommand}" IsVisible="{Binding !IsConnected}"/>
-                                                        <MenuItem Header="Отключиться" Command="{Binding DisconnectCommand}" IsVisible="{Binding IsConnected}"/>
-                                                        <MenuItem Header="Обновить список" Command="{Binding RefreshCommand}" IsEnabled="{Binding IsConnected}"/>
-                                                        <Separator/>
-                                                        <MenuItem Header="Изменить" Command="{Binding EditCommand}"/>
-                                                        <MenuItem Header="Дублировать" Command="{Binding DuplicateCommand}"/>
-                                                        <MenuItem Header="Удалить" Command="{Binding RemoveCommand}"/>
-                                                    </MenuFlyout>
-                                                </Button.Flyout>
-                                            </Button>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-                    </Border>
 
                     <DockPanel IsVisible="{Binding HasSelectedConnection}">
                         <TextBox DockPanel.Dock="Top"
@@ -223,7 +214,7 @@
                                 MaxWidth="420"
                                 IsVisible="{Binding ShowOpenHint}">
                         <TextBlock Text="Откройте таблицу" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Выберите таблицу слева, чтобы посмотреть строки и структуру, или нажмите SQL и выполните запрос. Подключений может быть несколько — у каждой свой цвет."
+                        <TextBlock Text="Выберите таблицу слева, чтобы посмотреть строки и структуру, или нажмите SQL и выполните запрос. Вкладки сверху переключают подключение, его дерево и открытые вкладки."
                                    TextWrapping="Wrap"
                                    TextAlignment="Center"
                                    Foreground="{DynamicResource Muted}"/>
