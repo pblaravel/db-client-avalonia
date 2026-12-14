@@ -127,7 +127,7 @@ public class SchemaTreeTests
             new("demo", "products", "products_sku_key", true, false, "sku"),
         };
 
-        var groups = SchemaTree.Build(objects, indexes);
+        var groups = SchemaTree.Build(objects, indexes, []);
 
         Assert.Equal(["demo · таблицы", "public · таблицы", "public · представления"],
             groups.Select(group => group.Schema + " · " + group.KindLabel).ToArray());
@@ -141,7 +141,36 @@ public class SchemaTreeTests
         var views = groups.Single(group => group.KindLabel == "представления").Relations;
         Assert.Equal("customer_totals", views.Single().Name);
         Assert.Empty(views.Single().Indexes);
+        Assert.Empty(views.Single().Keys);
         Assert.Equal(DbObjectKind.View, views.Single().Kind);
+    }
+
+    [Fact]
+    public void Build_attaches_primary_unique_and_foreign_keys_in_that_order()
+    {
+        var objects = new SchemaObject[]
+        {
+            new("public", "orders", DbObjectKind.Table),
+            new("public", "customer_totals", DbObjectKind.View),
+        };
+        var keys = new TableKeyInfo[]
+        {
+            new("public", "orders", "orders_customer_fk", TableKeyKind.Foreign, "customer_id"),
+            new("public", "orders", "orders_name_key", TableKeyKind.Unique, "name"),
+            new("public", "orders", "orders_pkey", TableKeyKind.Primary, "id"),
+            new("public", "missing", "missing_pkey", TableKeyKind.Primary, "id"),
+            new("other", "orders", "orders_pkey", TableKeyKind.Primary, "id"),
+        };
+
+        var groups = SchemaTree.Build(objects, [], keys);
+        var orders = groups.Single(group => group.KindLabel == "таблицы").Relations.Single();
+        Assert.Equal(
+            [TableKeyKind.Primary, TableKeyKind.Unique, TableKeyKind.Foreign],
+            orders.Keys.Select(key => key.Kind).ToArray());
+        Assert.Equal(["orders_pkey", "orders_name_key", "orders_customer_fk"], orders.Keys.Select(key => key.Name).ToArray());
+        Assert.Equal("id", orders.Keys[0].Columns);
+        Assert.Equal("customer_id", orders.Keys[2].Columns);
+        Assert.Empty(groups.Single(group => group.KindLabel == "представления").Relations.Single().Keys);
     }
 }
 

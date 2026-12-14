@@ -95,6 +95,26 @@ public class PostgresIntegrationTests
                 "create unique index " + SqlIdentifier.Quote(table + "_name_key") + " on " + quoted + " (name)",
                 10,
                 CancellationToken.None);
+            var parent = table + "_parent";
+            await session.ExecuteAsync(
+                "create table " + SqlIdentifier.Quote(parent) + " (id int primary key)",
+                10,
+                CancellationToken.None);
+            await session.ExecuteAsync(
+                "alter table " + quoted + " add column parent_id int",
+                10,
+                CancellationToken.None);
+            await session.ExecuteAsync(
+                "alter table " + quoted
+                + " add constraint " + SqlIdentifier.Quote(table + "_name_uq") + " unique (name)",
+                10,
+                CancellationToken.None);
+            await session.ExecuteAsync(
+                "alter table " + quoted
+                + " add constraint " + SqlIdentifier.Quote(table + "_parent_fk")
+                + " foreign key (parent_id) references " + SqlIdentifier.Quote(parent) + " (id)",
+                10,
+                CancellationToken.None);
 
             var listed = await session.LoadCatalogAsync(CancellationToken.None);
             Assert.Contains(listed, item => item.Schema == "public" && item.Name == view && item.Kind == DbObjectKind.View);
@@ -103,15 +123,30 @@ public class PostgresIntegrationTests
             Assert.True(nameKey.IsUnique);
             Assert.False(nameKey.IsPrimary);
             Assert.Contains("name", nameKey.Columns);
-            var tree = SchemaTree.Build(listed, indexes);
+            var keys = await session.LoadKeysAsync(CancellationToken.None);
+            var primary = Assert.Single(keys, key => key.Schema == "public" && key.Table == table && key.Kind == TableKeyKind.Primary);
+            Assert.Equal("id", primary.Columns);
+            var unique = Assert.Single(keys, key => key.Schema == "public" && key.Table == table && key.Kind == TableKeyKind.Unique);
+            Assert.Equal(table + "_name_uq", unique.Name);
+            Assert.Contains("name", unique.Columns);
+            var foreign = Assert.Single(keys, key => key.Schema == "public" && key.Table == table && key.Kind == TableKeyKind.Foreign);
+            Assert.Equal(table + "_parent_fk", foreign.Name);
+            Assert.Contains("parent_id", foreign.Columns);
+            var tree = SchemaTree.Build(listed, indexes, keys);
             Assert.Contains(tree, group => group.KindLabel == "представления" && group.Relations.Any(relation => relation.Name == view));
             Assert.Contains(tree, group => group.KindLabel == "таблицы" && group.Relations.Any(relation =>
                 relation.Name == table && relation.Indexes.Any(index => index.Name == table + "_name_key")));
+            Assert.Contains(tree, group => group.KindLabel == "таблицы" && group.Relations.Any(relation =>
+                relation.Name == table
+                && relation.Keys.Select(key => key.Kind).SequenceEqual([TableKeyKind.Primary, TableKeyKind.Unique, TableKeyKind.Foreign])));
+            Assert.Contains(tree, group => group.KindLabel == "представления" && group.Relations.Any(relation =>
+                relation.Name == view && relation.Keys.Count == 0));
         }
         finally
         {
             await session.ExecuteAsync("drop view if exists " + SqlIdentifier.Quote(table + "_v"), 10, CancellationToken.None);
             await session.ExecuteAsync($"drop table if exists {quoted}", 10, CancellationToken.None);
+            await session.ExecuteAsync("drop table if exists " + SqlIdentifier.Quote(table + "_parent"), 10, CancellationToken.None);
         }
     }
 }

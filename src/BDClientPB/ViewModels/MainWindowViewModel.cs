@@ -481,9 +481,10 @@ public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, I
             return;
         var catalog = await session.LoadCatalogAsync(cancellationToken);
         var indexes = await session.LoadIndexesAsync(cancellationToken);
+        var keys = await session.LoadKeysAsync(cancellationToken);
         if (cancellationToken.IsCancellationRequested)
             return;
-        item.ApplyCatalog(catalog, indexes);
+        item.ApplyCatalog(catalog, indexes, keys);
     }
 
     private void MarkActiveRelations()

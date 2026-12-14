@@ -38,15 +38,32 @@ public partial class RelationNode : ObservableObject
     public bool IsView { get; }
     public string Mark { get; }
     public IReadOnlyList<IndexNode> Indexes { get; private set; } = [];
+    public IReadOnlyList<KeyNode> Keys { get; private set; } = [];
+    public bool HasKeys => Keys.Count > 0;
+    public string KeyCountText => Keys.Count.ToString();
+    public string KeysChevron => IsKeysExpanded ? "▾" : "▸";
     public string QualifiedName => $"{Schema}.{Name}";
     public IRelayCommand OpenCommand { get; }
     public IRelayCommand CopyNameCommand { get; }
     public IRelayCommand PrefillCommand { get; }
     [ObservableProperty] private bool _isActive;
+    [ObservableProperty] private bool _isKeysExpanded;
+
+    partial void OnIsKeysExpandedChanged(bool value) => OnPropertyChanged(nameof(KeysChevron));
+
+    [RelayCommand]
+    private void ToggleKeys() => IsKeysExpanded = !IsKeysExpanded;
 
     public void SetIndexes(IReadOnlyList<IndexInfo> indexes)
     {
         Indexes = indexes.Select(index => new IndexNode(index)).ToArray();
+    }
+
+    public void SetKeys(IReadOnlyList<TableKeyInfo> keys)
+    {
+        Keys = keys.Select(key => new KeyNode(key)).ToArray();
+        OnPropertyChanged(nameof(HasKeys));
+        OnPropertyChanged(nameof(KeyCountText));
     }
 }
 
@@ -65,6 +82,26 @@ public sealed class IndexNode
     public bool IsUnique { get; }
     public bool IsPrimary { get; }
     public string Badge => IsPrimary ? "ключ" : IsUnique ? "уникальный" : "индекс";
+}
+
+public sealed class KeyNode
+{
+    public KeyNode(TableKeyInfo key)
+    {
+        Name = key.Name;
+        Columns = key.Columns;
+        Kind = key.Kind;
+    }
+
+    public string Name { get; }
+    public string Columns { get; }
+    public TableKeyKind Kind { get; }
+    public string Badge => Kind switch
+    {
+        TableKeyKind.Primary => "первичный",
+        TableKeyKind.Unique => "уникальный",
+        _ => "внешний",
+    };
 }
 
 public partial class ConnectionItemViewModel : ObservableObject
@@ -118,10 +155,10 @@ public partial class ConnectionItemViewModel : ObservableObject
         OnPropertyChanged(nameof(Color));
     }
 
-    public void ApplyCatalog(IReadOnlyList<SchemaObject> objects, IReadOnlyList<IndexInfo> indexes)
+    public void ApplyCatalog(IReadOnlyList<SchemaObject> objects, IReadOnlyList<IndexInfo> indexes, IReadOnlyList<TableKeyInfo> keys)
     {
         _schemas.Clear();
-        foreach (var group in SchemaTree.Build(objects, indexes))
+        foreach (var group in SchemaTree.Build(objects, indexes, keys))
         {
             var bucket = new SchemaBucket(group.Schema, group.KindLabel);
             foreach (var relation in group.Relations)
@@ -134,6 +171,7 @@ public partial class ConnectionItemViewModel : ObservableObject
                     _owner.CopyRelationName,
                     _owner.PrefillRelation);
                 node.SetIndexes(relation.Indexes);
+                node.SetKeys(relation.Keys);
                 bucket.Relations.Add(node);
             }
 
@@ -178,7 +216,12 @@ public partial class ConnectionItemViewModel : ObservableObject
                     : relation.Indexes.Where(index =>
                         index.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
                         || index.Columns.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (relationMatches || indexes.Count > 0)
+                var keyMatches = filter.Length > 0 && relation.Keys.Any(key =>
+                    key.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                    || key.Columns.Contains(filter, StringComparison.OrdinalIgnoreCase));
+                if (keyMatches && !relationMatches)
+                    relation.IsKeysExpanded = true;
+                if (relationMatches || indexes.Count > 0 || keyMatches)
                     relations.Add((relation, indexes));
             }
 

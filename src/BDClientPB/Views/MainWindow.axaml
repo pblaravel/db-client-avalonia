@@ -122,22 +122,52 @@
                                         <TextBlock Text="{Binding Label}" Margin="16,12,12,4" FontSize="11" Foreground="{DynamicResource Muted}"/>
                                     </DataTemplate>
                                     <DataTemplate DataType="vm:RelationNode" x:DataType="vm:RelationNode">
-                                        <Button Classes="rel" Classes.active="{Binding IsActive}" Command="{Binding OpenCommand}">
-                                            <Button.ContextFlyout>
-                                                <MenuFlyout>
-                                                    <MenuItem Header="Открыть данные" Command="{Binding OpenCommand}"/>
-                                                    <MenuItem Header="Копировать имя" Command="{Binding CopyNameCommand}"/>
-                                                    <MenuItem Header="SELECT *" Command="{Binding PrefillCommand}"/>
-                                                </MenuFlyout>
-                                            </Button.ContextFlyout>
-                                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                                <Border Width="18" Height="18" CornerRadius="4" Background="{DynamicResource BrandSoft}" Margin="0,0,8,0">
-                                                    <TextBlock Text="{Binding Mark}" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Brand}"/>
-                                                </Border>
-                                                <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Column="2" Text="представление" IsVisible="{Binding IsView}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                            </Grid>
-                                        </Button>
+                                        <StackPanel>
+                                            <Button Classes="rel" Classes.active="{Binding IsActive}" Command="{Binding OpenCommand}">
+                                                <Button.ContextFlyout>
+                                                    <MenuFlyout>
+                                                        <MenuItem Header="Открыть данные" Command="{Binding OpenCommand}"/>
+                                                        <MenuItem Header="Копировать имя" Command="{Binding CopyNameCommand}"/>
+                                                        <MenuItem Header="SELECT *" Command="{Binding PrefillCommand}"/>
+                                                    </MenuFlyout>
+                                                </Button.ContextFlyout>
+                                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                                    <Border Width="18" Height="18" CornerRadius="4" Background="{DynamicResource BrandSoft}" Margin="0,0,8,0">
+                                                        <TextBlock Text="{Binding Mark}" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Brand}"/>
+                                                    </Border>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="2" Text="представление" IsVisible="{Binding IsView}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </Button>
+                                            <StackPanel IsVisible="{Binding !IsView}" Margin="28,0,8,2">
+                                                <Button Classes="keys" Command="{Binding ToggleKeysCommand}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <TextBlock Text="{Binding KeysChevron}" Width="10" FontSize="11" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="Ключи" FontSize="12" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding KeyCountText}" FontSize="11" Opacity="0.75" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                                <StackPanel IsVisible="{Binding IsKeysExpanded}" Margin="16,0,4,4">
+                                                    <TextBlock Text="нет ключей"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource Muted}"
+                                                               IsVisible="{Binding !HasKeys}"/>
+                                                    <ItemsControl ItemsSource="{Binding Keys}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate DataType="vm:KeyNode" x:DataType="vm:KeyNode">
+                                                                <StackPanel Margin="0,1,0,3" Spacing="0">
+                                                                    <Grid ColumnDefinitions="*,Auto">
+                                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                                        <TextBlock Grid.Column="1" Text="{Binding Badge}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="8,0,0,0"/>
+                                                                    </Grid>
+                                                                    <TextBlock Text="{Binding Columns}" FontSize="11" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </StackPanel>
                                     </DataTemplate>
                                     <DataTemplate DataType="vm:IndexNode" x:DataType="vm:IndexNode">
                                         <StackPanel Margin="36,1,12,3" Spacing="0">

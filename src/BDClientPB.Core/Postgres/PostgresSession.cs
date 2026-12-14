@@ -128,6 +128,71 @@ public sealed class PostgresSession : IDisposable, IAsyncDisposable
         return indexes;
     }
 
+    public async Task<IReadOnlyList<TableKeyInfo>> LoadKeysAsync(CancellationToken cancellationToken)
+    {
+        const string sql = """
+            select n.nspname,
+                   t.relname,
+                   c.conname,
+                   c.contype::text,
+                   coalesce((
+                       select string_agg(a.attname::text, ', ' order by k.ord)
+                       from unnest(c.conkey) with ordinality as k(attnum, ord)
+                       join pg_catalog.pg_attribute a
+                         on a.attrelid = t.oid
+                        and a.attnum = k.attnum
+                        and not a.attisdropped
+                   ), '')
+            from pg_catalog.pg_constraint c
+            join pg_catalog.pg_class t on t.oid = c.conrelid
+            join pg_catalog.pg_namespace n on n.oid = t.relnamespace
+            where c.contype in ('p', 'u', 'f')
+              and t.relkind in ('r', 'p', 'f')
+              and n.nspname <> 'pg_catalog'
+              and n.nspname <> 'information_schema'
+              and n.nspname not like 'pg_toast%'
+              and n.nspname not like 'pg_temp%'
+            order by n.nspname, t.relname, c.conname
+            """;
+
+        var keys = new List<TableKeyInfo>();
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand(sql, connection) { CommandTimeout = 30 };
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (!TryMapKey(reader.GetString(3), out var kind))
+                continue;
+            keys.Add(new TableKeyInfo(
+                reader.GetString(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                kind,
+                reader.GetString(4)));
+        }
+
+        return keys;
+    }
+
+    private static bool TryMapKey(string contype, out TableKeyKind kind)
+    {
+        switch (contype)
+        {
+            case "p":
+                kind = TableKeyKind.Primary;
+                return true;
+            case "u":
+                kind = TableKeyKind.Unique;
+                return true;
+            case "f":
+                kind = TableKeyKind.Foreign;
+                return true;
+            default:
+                kind = default;
+                return false;
+        }
+    }
+
     public async Task<TableSlice> LoadTableAsync(TableRequest request, CancellationToken cancellationToken)
     {
         await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
