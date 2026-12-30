@@ -1,16 +1,38 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="Bg" Color="#0C0E13"/>
-    <SolidColorBrush x:Key="Sidebar" Color="#10131A"/>
-    <SolidColorBrush x:Key="Panel" Color="#161A22"/>
-    <SolidColorBrush x:Key="Card" Color="#1A2030"/>
-    <SolidColorBrush x:Key="CardSelected" Color="#241F42"/>
-    <SolidColorBrush x:Key="Line" Color="#2A3142"/>
-    <SolidColorBrush x:Key="Text" Color="#E7EAF2"/>
-    <SolidColorBrush x:Key="Muted" Color="#8B93A7"/>
-    <SolidColorBrush x:Key="Brand" Color="#7C6AF2"/>
-    <SolidColorBrush x:Key="BrandSoft" Color="#2E2860"/>
-    <SolidColorBrush x:Key="Danger" Color="#E85D6C"/>
-    <SolidColorBrush x:Key="Ok" Color="#3DDC97"/>
-    <SolidColorBrush x:Key="Selection" Color="#4A3FB8"/>
+    <SolidColorBrush x:Key="Bg" Color="#0F1117"/>
+    <SolidColorBrush x:Key="Surface" Color="#141720"/>
+    <SolidColorBrush x:Key="Raised" Color="#1B1F2A"/>
+    <SolidColorBrush x:Key="Hover" Color="#222735"/>
+    <SolidColorBrush x:Key="Pressed" Color="#2A3041"/>
+    <SolidColorBrush x:Key="Line" Color="#242938"/>
+    <SolidColorBrush x:Key="LineStrong" Color="#343B4E"/>
+
+    <SolidColorBrush x:Key="Text" Color="#E6E9F0"/>
+    <SolidColorBrush x:Key="TextSoft" Color="#B4BBCB"/>
+    <SolidColorBrush x:Key="Muted" Color="#8A93A8"/>
+    <SolidColorBrush x:Key="Faint" Color="#5F687D"/>
+    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
+
+    <SolidColorBrush x:Key="Brand" Color="#9385F7"/>
+    <SolidColorBrush x:Key="BrandFill" Color="#6B57E8"/>
+    <SolidColorBrush x:Key="BrandFillHover" Color="#7A67F0"/>
+    <SolidColorBrush x:Key="BrandFillPressed" Color="#5C49D3"/>
+    <SolidColorBrush x:Key="BrandSoft" Color="#2B7C6AF2"/>
+
+    <SolidColorBrush x:Key="Danger" Color="#F07583"/>
+    <SolidColorBrush x:Key="DangerFill" Color="#CF4558"/>
+    <SolidColorBrush x:Key="DangerFillHover" Color="#DB5768"/>
+    <SolidColorBrush x:Key="DangerFillPressed" Color="#B83B4C"/>
+    <SolidColorBrush x:Key="DangerSoft" Color="#26E5596B"/>
+    <SolidColorBrush x:Key="DangerLine" Color="#59E5596B"/>
+
+    <SolidColorBrush x:Key="OkSoft" Color="#1F3DDC97"/>
+    <SolidColorBrush x:Key="OkLine" Color="#4D3DDC97"/>
+    <SolidColorBrush x:Key="Warning" Color="#E8B05C"/>
+    <SolidColorBrush x:Key="WarningSoft" Color="#24E0A045"/>
+    <SolidColorBrush x:Key="WarningLine" Color="#4DE0A045"/>
+
+    <Color x:Key="RowHoverColor">#0DFFFFFF</Color>
+    <FontFamily x:Key="MonoFont">Cascadia Code, JetBrains Mono, Menlo, Consolas, DejaVu Sans Mono, monospace</FontFamily>
 </ResourceDictionary>

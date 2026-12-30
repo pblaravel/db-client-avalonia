@@ -21,7 +21,7 @@ public sealed class ConnectionProfile
     public string? Password { get; set; }
     public bool SavePassword { get; set; }
     public SslChoice Ssl { get; set; } = SslChoice.Prefer;
-    public string Color { get; set; } = "#7C6AF2";
+    public string Color { get; set; } = ConnectionColors.Default;
 
     public ConnectionProfile Clone() => new()
     {
@@ -56,9 +56,11 @@ public sealed class ConnectionProfile
 
 public static class ConnectionColors
 {
-    private static readonly string[] Palette =
+    public const string Default = "#7C6AF2";
+
+    public static IReadOnlyList<string> Palette { get; } =
     [
-        "#7C6AF2",
+        Default,
         "#3D8BFF",
         "#2FBF9B",
         "#E0A045",
@@ -68,7 +70,7 @@ public static class ConnectionColors
         "#8BD450",
     ];
 
-    public static string ForIndex(int index) => Palette[Math.Abs(index) % Palette.Length];
+    public static string ForIndex(int index) => Palette[index % Palette.Count];
 }
 
 public static class ConnectionProfileValidator

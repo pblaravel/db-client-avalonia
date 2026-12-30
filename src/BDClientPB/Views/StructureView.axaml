@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:BDClientPB.Controls"
+             xmlns:conv="using:BDClientPB.Converters"
+             xmlns:schema="using:BDClientPB.ViewModels.Schema"
+             xmlns:vm="using:BDClientPB.ViewModels.Workspace"
+             x:Class="BDClientPB.Views.StructureView"
+             x:DataType="vm:TableTabViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.line">
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="Height" Value="34"/>
+        </Style>
+        <Style Selector="Border.line TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="line">
+            <Grid ColumnDefinitions="24,2*,2*,1.5*,3*" ColumnSpacing="8">
+                <TextBlock Grid.Column="1" Classes="section" Text="Колонка"/>
+                <TextBlock Grid.Column="2" Classes="section" Text="Тип"/>
+                <TextBlock Grid.Column="3" Classes="section" Text="Пустые значения"/>
+                <TextBlock Grid.Column="4" Classes="section" Text="По умолчанию"/>
+            </Grid>
+        </Border>
+        <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Structure}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="schema:ColumnNode">
+                        <Border Classes="line">
+                            <Grid ColumnDefinitions="24,2*,2*,1.5*,3*" ColumnSpacing="8">
+                                <c:Icon Classes="brand" Data="{Binding Icon, Converter={x:Static conv:ValueConverters.Icon}}" Size="14"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="Medium"/>
+                                <TextBlock Grid.Column="2" Classes="label" Text="{Binding DataType}" ToolTip.Tip="{Binding Description}"/>
+                                <TextBlock Grid.Column="3" Classes="label" Text="{Binding Nullability}"/>
+                                <TextBlock Grid.Column="4" Classes="label" Text="{Binding DefaultValue}"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

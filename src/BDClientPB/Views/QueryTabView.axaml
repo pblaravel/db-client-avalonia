@@ -1,37 +1,107 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:BDClientPB.ViewModels"
+             xmlns:c="using:BDClientPB.Controls"
+             xmlns:infra="using:BDClientPB.Infrastructure"
+             xmlns:vm="using:BDClientPB.ViewModels.Workspace"
+             xmlns:views="using:BDClientPB.Views"
              x:Class="BDClientPB.Views.QueryTabView"
-             x:DataType="vm:QueryTabViewModel">
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
-        <Grid Margin="12,10,12,8" ColumnDefinitions="*,Auto,Auto,Auto,Auto">
-            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14"/>
-                <TextBlock Text="Ctrl+Enter · до 1000 строк · 60 с" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
-            </StackPanel>
-            <CheckBox Grid.Column="1"
-                      Content="Только чтение"
-                      IsChecked="{Binding ReadOnly}"
-                      VerticalAlignment="Center"
-                      Margin="0,0,8,0"
-                      ToolTip.Tip="Транзакция READ ONLY. Снимите флажок, чтобы изменять данные."/>
-            <Button Grid.Column="2" Classes="primary" Content="{Binding RunLabel}" Command="{Binding ExecuteCommand}" MinWidth="110"/>
-            <Button Grid.Column="3" Classes="ghost" Content="Копировать" Margin="8,0,0,0" Command="{Binding CopySelectedCommand}"/>
-            <Button Grid.Column="4" Classes="ghost" Content="Экспорт" Margin="8,0,0,0" Command="{Binding ExportCommand}"/>
-        </Grid>
-        <StackPanel Grid.Row="1">
-            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Margin="12,0,12,6"/>
-            <Border Classes="banner" IsVisible="{Binding HasError}">
-                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="#FFD5DE"/>
-            </Border>
-        </StackPanel>
-        <Grid Grid.Row="2" RowDefinitions="2*,6,3*">
-            <TextBox x:Name="Editor" Classes="sql" Text="{Binding Sql}" PlaceholderText="select * from …"/>
-            <GridSplitter Grid.Row="1" ResizeDirection="Rows"/>
-            <Grid Grid.Row="2" RowDefinitions="Auto,*">
-                <TextBlock Text="{Binding Message}" Margin="14,6" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
-                <DataGrid Grid.Row="1" x:Name="Grid" ItemsSource="{Binding Rows}"/>
-            </Grid>
+             x:DataType="vm:QueryTabViewModel"
+             IsVisible="{Binding IsSelected}">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="{x:Static infra:Shortcuts.Run}" Command="{Binding RunQueryCommand}"/>
+    </UserControl.KeyBindings>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="2*" MinHeight="80"/>
+            <RowDefinition Height="5"/>
+            <RowDefinition Height="3*" MinHeight="120"/>
+        </Grid.RowDefinitions>
+        <Border Classes="toolbar">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                    <Button Classes="quiet" Command="{Binding ExportCommand}" Content="Сохранить в CSV…"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="14">
+                    <Panel>
+                        <Button Classes="primary"
+                                Command="{Binding RunQueryCommand}"
+                                IsVisible="{Binding !IsLoading}"
+                                ToolTip.Tip="{x:Static infra:Shortcuts.RunTip}">
+                            <StackPanel Classes="action">
+                                <c:Icon Data="{StaticResource IconPlay}"/>
+                                <TextBlock Text="Выполнить"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding StopCommand}" IsVisible="{Binding IsLoading}">
+                            <StackPanel Classes="action">
+                                <c:Icon Data="{StaticResource IconStop}"/>
+                                <TextBlock Text="Остановить"/>
+                            </StackPanel>
+                        </Button>
+                    </Panel>
+                    <CheckBox Content="Только чтение"
+                              IsChecked="{Binding IsReadOnly}"
+                              ToolTip.Tip="Сервер отклонит любой запрос, который меняет данные"/>
+                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsReadOnly}">
+                        <c:Icon Classes="warning" Data="{StaticResource IconWarning}"/>
+                        <TextBlock Text="Запрос может изменить данные" Foreground="{DynamicResource Warning}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <TextBox Grid.Row="1"
+                 Classes="editor"
+                 Text="{Binding Sql}"
+                 SelectionStart="{Binding SelectionStart, Mode=OneWayToSource}"
+                 SelectionEnd="{Binding SelectionEnd, Mode=OneWayToSource}"
+                 AcceptsReturn="True"
+                 AcceptsTab="True"
+                 PlaceholderText="select * from …"
+                 AutomationProperties.Name="Текст запроса">
+            <TextBox.Resources>
+                <StaticResource x:Key="TextControlBackground" ResourceKey="Bg"/>
+                <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="Bg"/>
+                <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="Bg"/>
+            </TextBox.Resources>
+        </TextBox>
+        <GridSplitter Grid.Row="2" ResizeDirection="Rows" Classes="horizontal"/>
+
+        <Grid Grid.Row="3" RowDefinitions="Auto,Auto,*">
+            <views:ErrorBanner/>
+            <TextBlock Grid.Row="1"
+                       Classes="label wrap"
+                       Text="{Binding Message}"
+                       IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Margin="16,8"/>
+            <DockPanel Grid.Row="2">
+                <views:RowEditorView DockPanel.Dock="Right" DataContext="{Binding Editor}"/>
+                <Panel>
+                    <c:ResultGrid Source="{Binding Grid}" OpenCommand="{Binding OpenRowCommand}" IsVisible="{Binding HasColumns}">
+                        <c:ResultGrid.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding OpenRowCommand}"/>
+                            <KeyBinding Gesture="F2" Command="{Binding OpenRowCommand}"/>
+                            <KeyBinding Gesture="{x:Static infra:Shortcuts.Copy}" Command="{Binding CopyCommand}"/>
+                        </c:ResultGrid.KeyBindings>
+                        <c:ResultGrid.ContextFlyout>
+                            <MenuFlyout>
+                                <MenuItem Header="Открыть" Command="{Binding OpenRowCommand}"/>
+                                <Separator/>
+                                <MenuItem Header="Копировать" Command="{Binding CopyCommand}"/>
+                                <MenuItem Header="Копировать строки с заголовками" Command="{Binding CopyRowsCommand}"/>
+                                <MenuItem Header="Сохранить выбранные строки в CSV…" Command="{Binding ExportSelectedCommand}"/>
+                            </MenuFlyout>
+                        </c:ResultGrid.ContextFlyout>
+                    </c:ResultGrid>
+                    <TextBlock Classes="muted"
+                               Text="Здесь появится результат запроса"
+                               IsVisible="{Binding !HasColumns}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"/>
+                    <ProgressBar Classes="line" IsVisible="{Binding IsLoading}"/>
+                </Panel>
+            </DockPanel>
         </Grid>
     </Grid>
 </UserControl>

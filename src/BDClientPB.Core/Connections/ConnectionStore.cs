@@ -55,8 +55,7 @@ public sealed class ConnectionStore
         if (!File.Exists(_path))
             return [];
 
-        var json = File.ReadAllText(_path);
-        var file = JsonSerializer.Deserialize<ConnectionFile>(json, JsonOptions) ?? new ConnectionFile();
+        var file = Read();
         foreach (var profile in file.Connections)
         {
             if (profile.Id == Guid.Empty)
@@ -64,7 +63,7 @@ public sealed class ConnectionStore
             if (!profile.SavePassword)
                 profile.Password = null;
             if (string.IsNullOrWhiteSpace(profile.Color))
-                profile.Color = "#7C6AF2";
+                profile.Color = ConnectionColors.Default;
             if (profile.Port == 0)
                 profile.Port = 5432;
         }
@@ -83,11 +82,32 @@ public sealed class ConnectionStore
             Version = 1,
             Connections = profiles.Select(profile => profile.CopyForStorage()).ToList(),
         };
-        var json = JsonSerializer.Serialize(file, JsonOptions);
         var temporary = _path + ".tmp";
-        File.WriteAllText(temporary, json);
+        File.Delete(temporary);
+        using (var stream = new FileStream(temporary, PrivateFile()))
+            JsonSerializer.Serialize(stream, file, JsonOptions);
         File.Move(temporary, _path, overwrite: true);
+    }
+
+    private ConnectionFile Read()
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ConnectionFile>(File.ReadAllText(_path), JsonOptions) ?? new ConnectionFile();
+        }
+        catch (JsonException exception)
+        {
+            var backup = $"{_path}.damaged-{DateTime.Now:yyyyMMdd-HHmmss}";
+            File.Copy(_path, backup, overwrite: true);
+            throw new InvalidDataException($"Файл подключений повреждён. Его копия: {backup}", exception);
+        }
+    }
+
+    private static FileStreamOptions PrivateFile()
+    {
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows())
-            File.SetUnixFileMode(_path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        return options;
     }
 }

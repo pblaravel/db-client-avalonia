@@ -1,0 +1,100 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:BDClientPB.Controls"
+             xmlns:conv="using:BDClientPB.Converters"
+             xmlns:infra="using:BDClientPB.Infrastructure"
+             xmlns:vm="using:BDClientPB.ViewModels"
+             xmlns:work="using:BDClientPB.ViewModels.Workspace"
+             xmlns:views="using:BDClientPB.Views"
+             x:Class="BDClientPB.Views.WorkspaceView"
+             x:DataType="vm:ConnectionViewModel"
+             IsVisible="{Binding IsSelected}">
+    <Panel>
+        <DockPanel IsVisible="{Binding ShowsTabs}">
+            <Border DockPanel.Dock="Top" Classes="tabs">
+                <c:TabScroller ActiveItem="{Binding SelectedTab}">
+                    <ItemsControl ItemsSource="{Binding Tabs}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="work:WorkspaceTabViewModel">
+                                <Border Classes="tab" Classes.active="{Binding IsSelected}" ToolTip.Tip="{Binding Description}" PointerReleased="OnTabPointerReleased">
+                                    <Border.ContextFlyout>
+                                        <MenuFlyout>
+                                            <MenuItem Header="Закрыть" Command="{Binding CloseCommand}" InputGesture="{x:Static infra:Shortcuts.CloseTab}"/>
+                                            <MenuItem Header="Закрыть остальные" Command="{Binding CloseOthersCommand}"/>
+                                        </MenuFlyout>
+                                    </Border.ContextFlyout>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Classes="open" Command="{Binding SelectCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <c:Icon Data="{Binding Icon, Converter={x:Static conv:ValueConverters.Icon}}" Size="14"/>
+                                                <TextBlock Text="{Binding Title}" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Classes="quiet icon small"
+                                                Margin="0,0,8,0"
+                                                Command="{Binding CloseCommand}"
+                                                AutomationProperties.Name="Закрыть вкладку"
+                                                ToolTip.Tip="{x:Static infra:Shortcuts.CloseTabTip}">
+                                            <c:Icon Data="{StaticResource IconClose}" Size="12"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </c:TabScroller>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Tabs}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <Panel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.DataTemplates>
+                    <DataTemplate x:DataType="work:TableTabViewModel">
+                        <views:TableTabView/>
+                    </DataTemplate>
+                    <DataTemplate x:DataType="work:QueryTabViewModel">
+                        <views:QueryTabView/>
+                    </DataTemplate>
+                </ItemsControl.DataTemplates>
+            </ItemsControl>
+        </DockPanel>
+
+        <StackPanel Classes="empty" IsVisible="{Binding ShowsHint}">
+            <c:Icon Classes="muted" Data="{StaticResource IconTable}" Size="36" Stroke="0.9"/>
+            <TextBlock Classes="title" Text="Выберите таблицу слева" TextAlignment="Center"/>
+            <TextBlock Classes="muted wrap" TextAlignment="Center" Text="Нажмите на имя, чтобы открыть данные, или на стрелку рядом, чтобы увидеть ключи и колонки."/>
+            <Button Command="{Binding NewQueryCommand}" HorizontalAlignment="Center" ToolTip.Tip="{x:Static infra:Shortcuts.NewQueryTip}">
+                <StackPanel Classes="action">
+                    <c:Icon Data="{StaticResource IconSql}"/>
+                    <TextBlock Text="Написать SQL-запрос"/>
+                </StackPanel>
+            </Button>
+        </StackPanel>
+
+        <StackPanel Classes="empty" IsVisible="{Binding IsDisconnected}">
+            <c:Icon Classes="muted" Data="{StaticResource IconDatabase}" Size="36" Stroke="0.9"/>
+            <TextBlock Classes="title" Text="{Binding Name}" TextAlignment="Center"/>
+            <TextBlock Classes="muted wrap" Text="{Binding Endpoint}" TextAlignment="Center"/>
+            <Border Classes="banner" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <SelectableTextBlock Classes="wrap" Text="{Binding Error}"/>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                <Button Classes="primary" Content="Подключиться" Command="{Binding SelectCommand}"/>
+                <Button Content="Изменить" Command="{Binding EditCommand}"/>
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Classes="empty" IsVisible="{Binding IsConnecting}">
+            <ProgressBar IsIndeterminate="True" Width="180"/>
+            <TextBlock Classes="muted wrap" Text="{Binding Endpoint, StringFormat='Подключаемся к {0}'}" TextAlignment="Center"/>
+            <Button Content="Отмена" Command="{Binding CancelConnectingCommand}" HorizontalAlignment="Center"/>
+        </StackPanel>
+    </Panel>
+</UserControl>

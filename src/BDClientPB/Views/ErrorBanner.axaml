@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:BDClientPB.Controls"
+             xmlns:vm="using:BDClientPB.ViewModels.Workspace"
+             x:Class="BDClientPB.Views.ErrorBanner"
+             x:DataType="vm:WorkspaceTabViewModel"
+             IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <Border Classes="banner" Margin="12,8" MaxHeight="180">
+        <DockPanel>
+            <Button DockPanel.Dock="Right"
+                    Classes="quiet icon small"
+                    VerticalAlignment="Top"
+                    Command="{Binding DismissErrorCommand}"
+                    AutomationProperties.Name="Скрыть ошибку"
+                    ToolTip.Tip="Скрыть">
+                <c:Icon Data="{StaticResource IconClose}" Size="12"/>
+            </Button>
+            <ScrollViewer>
+                <SelectableTextBlock Classes="wrap" Text="{Binding Error}"/>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

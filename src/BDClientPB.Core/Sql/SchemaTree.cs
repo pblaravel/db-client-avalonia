@@ -5,7 +5,6 @@ public sealed record IndexInfo(
     string Table,
     string Name,
     bool IsUnique,
-    bool IsPrimary,
     string Columns);
 
 public enum TableKeyKind
@@ -20,18 +19,18 @@ public sealed record TableKeyInfo(
     string Table,
     string Name,
     TableKeyKind Kind,
-    string Columns);
+    string Columns,
+    string? ReferencedTable = null);
 
 public sealed record SchemaTreeRelation(
-    string Schema,
-    string Name,
+    TableName Table,
     DbObjectKind Kind,
-    IReadOnlyList<IndexInfo> Indexes,
-    IReadOnlyList<TableKeyInfo> Keys);
+    IReadOnlyList<TableKeyInfo> Keys,
+    IReadOnlyList<IndexInfo> Indexes);
 
 public sealed record SchemaTreeGroup(
     string Schema,
-    string KindLabel,
+    DbObjectKind Kind,
     IReadOnlyList<SchemaTreeRelation> Relations);
 
 public static class SchemaTree
@@ -43,39 +42,32 @@ public static class SchemaTree
     {
         var indexLookup = indexes.ToLookup(index => (index.Schema, index.Table));
         var keyLookup = keys.ToLookup(key => (key.Schema, key.Table));
-        var result = new List<SchemaTreeGroup>();
-        foreach (var schema in objects.GroupBy(item => item.Schema).OrderBy(group => group.Key, StringComparer.Ordinal))
-        {
-            Add(schema.Key, "таблицы", schema.Where(item => item.Kind == DbObjectKind.Table));
-            Add(schema.Key, "представления", schema.Where(item => item.Kind == DbObjectKind.View));
-        }
 
-        return result;
+        return objects
+            .GroupBy(item => (item.Schema, item.Kind))
+            .OrderBy(group => group.Key.Schema, StringComparer.Ordinal)
+            .ThenBy(group => group.Key.Kind)
+            .Select(group => new SchemaTreeGroup(
+                group.Key.Schema,
+                group.Key.Kind,
+                group.OrderBy(item => item.Name, StringComparer.Ordinal).Select(BuildRelation).ToArray()))
+            .ToArray();
 
-        void Add(string schema, string label, IEnumerable<SchemaObject> items)
+        SchemaTreeRelation BuildRelation(SchemaObject item)
         {
-            var relations = items
-                .OrderBy(item => item.Name, StringComparer.Ordinal)
-                .Select(item => new SchemaTreeRelation(
-                    item.Schema,
-                    item.Name,
-                    item.Kind,
-                    indexLookup[(item.Schema, item.Name)].OrderBy(index => index.Name, StringComparer.Ordinal).ToArray(),
-                    keyLookup[(item.Schema, item.Name)]
-                        .OrderBy(key => KeyOrder(key.Kind))
-                        .ThenBy(key => key.Name, StringComparer.Ordinal)
-                        .ToArray()))
+            var relationKeys = keyLookup[(item.Schema, item.Name)]
+                .OrderBy(key => key.Kind)
+                .ThenBy(key => key.Name, StringComparer.Ordinal)
                 .ToArray();
-            if (relations.Length == 0)
-                return;
-            result.Add(new SchemaTreeGroup(schema, label, relations));
+            var keyIndexes = relationKeys
+                .Where(key => key.Kind != TableKeyKind.Foreign)
+                .Select(key => key.Name)
+                .ToHashSet(StringComparer.Ordinal);
+            var ownIndexes = indexLookup[(item.Schema, item.Name)]
+                .Where(index => !keyIndexes.Contains(index.Name))
+                .OrderBy(index => index.Name, StringComparer.Ordinal)
+                .ToArray();
+            return new SchemaTreeRelation(new TableName(item.Schema, item.Name), item.Kind, relationKeys, ownIndexes);
         }
     }
-
-    private static int KeyOrder(TableKeyKind kind) => kind switch
-    {
-        TableKeyKind.Primary => 0,
-        TableKeyKind.Unique => 1,
-        _ => 2,
-    };
 }
