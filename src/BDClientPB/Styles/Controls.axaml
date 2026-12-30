@@ -1,0 +1,203 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:BDClientPB.Controls">
+    <Style Selector="Window">
+        <Setter Property="Background" Value="{DynamicResource Bg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        <Setter Property="FontSize" Value="13"/>
+    </Style>
+
+    <Style Selector="TextBlock.title">
+        <Setter Property="FontSize" Value="18"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.heading">
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    </Style>
+    <Style Selector="TextBlock.caption">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TextBlock.section">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    </Style>
+    <Style Selector="TextBlock.label">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSoft}"/>
+    </Style>
+    <Style Selector=":is(TextBlock).wrap">
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+
+    <Style Selector="c|Icon.muted">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    </Style>
+    <Style Selector="c|Icon.brand">
+        <Setter Property="Foreground" Value="{DynamicResource Brand}"/>
+    </Style>
+    <Style Selector="c|Icon.warning">
+        <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+    </Style>
+
+    <Style Selector="TextBox">
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Padding" Value="10,5"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource BrandFill}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource Brand}"/>
+    </Style>
+    <Style Selector="TextBox.search">
+        <Setter Property="Padding" Value="6,5,10,5"/>
+        <Setter Property="InnerLeftContent">
+            <Template>
+                <c:Icon Classes="muted" Data="{DynamicResource IconSearch}" Size="14" Margin="10,0,0,0" VerticalAlignment="Center"/>
+            </Template>
+        </Setter>
+    </Style>
+    <Style Selector="TextBox.multiline">
+        <Setter Property="AcceptsReturn" Value="True"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="VerticalContentAlignment" Value="Top"/>
+        <Setter Property="Padding" Value="10,7"/>
+        <Setter Property="MaxHeight" Value="220"/>
+    </Style>
+    <Style Selector="TextBox.code">
+        <Setter Property="FontFamily" Value="{DynamicResource MonoFont}"/>
+    </Style>
+    <Style Selector="TextBox.editor">
+        <Setter Property="FontFamily" Value="{DynamicResource MonoFont}"/>
+        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="LineHeight" Value="21"/>
+        <Setter Property="Padding" Value="16,12"/>
+        <Setter Property="VerticalContentAlignment" Value="Top"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="ComboBox.small">
+        <Setter Property="MinHeight" Value="26"/>
+        <Setter Property="MinWidth" Value="76"/>
+        <Setter Property="Padding" Value="8,2,0,2"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ComboBox">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+
+    <Style Selector="Border.banner">
+        <Setter Property="Background" Value="{DynamicResource DangerSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerLine}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="12,8"/>
+    </Style>
+    <Style Selector="Border.banner.ok">
+        <Setter Property="Background" Value="{DynamicResource OkSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource OkLine}"/>
+    </Style>
+    <Style Selector="Border.banner.warning">
+        <Setter Property="Background" Value="{DynamicResource WarningSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource WarningLine}"/>
+    </Style>
+
+    <Style Selector="Border.header">
+        <Setter Property="Height" Value="48"/>
+        <Setter Property="Padding" Value="10,0,12,0"/>
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    </Style>
+    <Style Selector="Border.toolbar">
+        <Setter Property="Padding" Value="12,8"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    </Style>
+    <Style Selector="Border.footer">
+        <Setter Property="Height" Value="38"/>
+        <Setter Property="Padding" Value="16,0,8,0"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+    </Style>
+    <Style Selector="Border.status">
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+    </Style>
+    <Style Selector="Border.divider">
+        <Setter Property="Width" Value="1"/>
+        <Setter Property="Margin" Value="4,6"/>
+        <Setter Property="Background" Value="{DynamicResource Line}"/>
+    </Style>
+    <Style Selector="StackPanel.action">
+        <Setter Property="Orientation" Value="Horizontal"/>
+        <Setter Property="Spacing" Value="7"/>
+    </Style>
+    <Style Selector="StackPanel.action > TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="StackPanel.empty">
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="MaxWidth" Value="420"/>
+        <Setter Property="Margin" Value="24"/>
+        <Setter Property="Spacing" Value="12"/>
+    </Style>
+    <Style Selector="ItemsControl.layers">
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <Panel/>
+            </ItemsPanelTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="Window.dialog">
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="SizeToContent" Value="Height"/>
+        <Setter Property="CanResize" Value="False"/>
+        <Setter Property="ShowInTaskbar" Value="False"/>
+        <Setter Property="WindowStartupLocation" Value="CenterOwner"/>
+    </Style>
+    <Style Selector="MenuItem.danger">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+    </Style>
+
+    <Style Selector="Thumb.resize">
+        <Setter Property="Width" Value="4"/>
+        <Setter Property="Cursor" Value="SizeWestEast"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"/>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Thumb.resize:pointerover">
+        <Setter Property="Background" Value="{DynamicResource BrandFill}"/>
+    </Style>
+    <Style Selector="GridSplitter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+    </Style>
+    <Style Selector="GridSplitter:pointerover">
+        <Setter Property="Background" Value="{DynamicResource BrandFill}"/>
+    </Style>
+    <Style Selector="ProgressBar.line">
+        <Setter Property="Height" Value="2"/>
+        <Setter Property="MinHeight" Value="2"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="IsIndeterminate" Value="True"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
+</Styles>

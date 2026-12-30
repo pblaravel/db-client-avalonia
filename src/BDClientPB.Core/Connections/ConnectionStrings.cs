@@ -12,7 +12,6 @@ public static class ConnectionStrings
             Port = profile.Port,
             Database = profile.Database.Trim(),
             Username = profile.Username.Trim(),
-            Password = password ?? "",
             SslMode = ToNpgsql(profile.Ssl),
             Timeout = 15,
             CommandTimeout = 30,
@@ -20,6 +19,8 @@ public static class ConnectionStrings
             ApplicationName = "BDClientPB",
             IncludeErrorDetail = true,
         };
+        if (!string.IsNullOrEmpty(password))
+            builder.Password = password;
         return builder.ConnectionString;
     }
 

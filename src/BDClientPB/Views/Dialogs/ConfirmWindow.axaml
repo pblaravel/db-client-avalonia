@@ -1,0 +1,21 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:BDClientPB.ViewModels.Dialogs"
+        x:Class="BDClientPB.Views.Dialogs.ConfirmWindow"
+        x:DataType="vm:Confirmation"
+        Classes="dialog"
+        Title="{Binding Title}"
+        Width="420">
+    <StackPanel Margin="24" Spacing="10">
+        <TextBlock Classes="title" Text="{Binding Title}"/>
+        <TextBlock Classes="muted wrap" Text="{Binding Message}"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,10,0,0">
+            <Button Content="Отмена" IsCancel="True" Click="OnCancel"/>
+            <Button Content="{Binding ConfirmText}"
+                    Classes.primary="{Binding !IsDanger}"
+                    Classes.danger="{Binding IsDanger}"
+                    IsDefault="{Binding !IsDanger}"
+                    Click="OnConfirm"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

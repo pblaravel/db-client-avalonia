@@ -1,228 +1,156 @@
+using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace BDClientPB.Core.Sql;
-
-public enum DbObjectKind
-{
-    Table,
-    View,
-}
-
-public sealed record SchemaObject(string Schema, string Name, DbObjectKind Kind);
-
-public sealed record ColumnRef(
-    string Name,
-    string DataType,
-    bool IsNullable,
-    bool IsPrimaryKey,
-    int PrimaryKeyOrdinal,
-    string? DefaultExpression = null);
-
-public sealed record TableRequest(
-    string Schema,
-    string Table,
-    string? Filter,
-    string? SortColumn,
-    bool SortDescending,
-    int Limit,
-    long Offset);
-
-public sealed record TableRead(
-    string Schema,
-    string Table,
-    IReadOnlyList<ColumnRef> Columns,
-    string? Filter,
-    string? SortColumn,
-    bool SortDescending,
-    int Limit,
-    long Offset);
-
-public sealed record SqlParameter(string Name, object Value);
-
-public sealed record InsertAssignment(string Column, string DataType, bool IsNull, string? Text);
-
-public sealed record BuiltSql(string Text, IReadOnlyList<SqlParameter> Parameters);
-
-public sealed class TableSlice
-{
-    public required IReadOnlyList<ColumnRef> Columns { get; init; }
-    public required IReadOnlyList<object?[]> Rows { get; init; }
-    public long? TotalCount { get; init; }
-    public bool TotalIsEstimate { get; init; }
-    public bool FilterIgnored { get; init; }
-}
-
-public sealed class QueryExecution
-{
-    public bool HasResultSet { get; init; }
-    public IReadOnlyList<ColumnRef> Columns { get; init; } = [];
-    public IReadOnlyList<object?[]> Rows { get; init; } = [];
-    public bool Truncated { get; init; }
-    public bool HasMoreResults { get; set; }
-    public int RowsAffected { get; init; }
-    public string? Notice { get; set; }
-    public TimeSpan Elapsed { get; set; }
-}
 
 public static class TableSql
 {
     public const int MaxPageSize = 2000;
-    public const long EstimateThreshold = 250_000;
+    public const int FullBinaryLength = 256;
 
-    public static BuiltSql Page(TableRead read)
+    private const string HexPrefix = @"\x";
+
+    public static BuiltSql Page(TableRequest request, IReadOnlyList<ColumnRef> columns)
     {
-        var columns = RequireColumns(read);
-        var parameters = new List<SqlParameter>();
-        var sql = new StringBuilder();
-        sql.Append("select ");
-        sql.Append(string.Join(", ", columns.Select(column => SqlIdentifier.Quote(column.Name))));
-        sql.Append(" from ");
-        AppendTarget(sql, read);
-        AppendWhere(sql, read, parameters);
-        AppendOrder(sql, read);
-        sql.Append(" limit @lim offset @off");
-        parameters.Add(new SqlParameter("lim", Math.Clamp(read.Limit, 1, MaxPageSize)));
-        parameters.Add(new SqlParameter("off", Math.Max(0, read.Offset)));
-        return new BuiltSql(sql.ToString(), parameters);
-    }
-
-    public static BuiltSql Count(TableRead read)
-    {
-        RequireColumns(read);
-        var parameters = new List<SqlParameter>();
-        var sql = new StringBuilder("select count(*) from ");
-        AppendTarget(sql, read);
-        AppendWhere(sql, read, parameters);
-        return new BuiltSql(sql.ToString(), parameters);
-    }
-
-    public static string Delete(string schema, string table, IReadOnlyList<string> keyColumns)
-    {
-        if (keyColumns.Count == 0)
-            throw new ArgumentException("Для удаления нужен первичный ключ.", nameof(keyColumns));
-
-        var sql = new StringBuilder();
-        sql.Append("delete from ");
-        sql.Append(SqlIdentifier.Quote(schema));
-        sql.Append('.');
-        sql.Append(SqlIdentifier.Quote(table));
-        sql.Append(" where ");
-        for (var i = 0; i < keyColumns.Count; i++)
-        {
-            if (i > 0)
-                sql.Append(" and ");
-            sql.Append(SqlIdentifier.Quote(keyColumns[i]));
-            sql.Append(" = @k");
-            sql.Append(i);
-        }
-
-        return sql.ToString();
-    }
-
-    public static bool IsFilterable(ColumnRef column) =>
-        !column.DataType.Contains("bytea", StringComparison.OrdinalIgnoreCase);
-
-    public static BuiltSql Insert(string schema, string table, IReadOnlyList<InsertAssignment> assignments)
-    {
-        var target = SqlIdentifier.Quote(schema) + "." + SqlIdentifier.Quote(table);
-        if (assignments.Count == 0)
-            return new BuiltSql("insert into " + target + " default values", []);
-
-        var columns = new StringBuilder();
-        var values = new StringBuilder();
-        var parameters = new List<SqlParameter>();
-        for (var i = 0; i < assignments.Count; i++)
-        {
-            var assignment = assignments[i];
-            if (!IsSafeTypeName(assignment.DataType))
-                throw new ArgumentException($"Тип «{assignment.DataType}» нельзя подставить в INSERT.", nameof(assignments));
-
-            if (i > 0)
-            {
-                columns.Append(", ");
-                values.Append(", ");
-            }
-
-            columns.Append(SqlIdentifier.Quote(assignment.Column));
-            values.Append("cast(@v");
-            values.Append(i);
-            values.Append(" as ");
-            values.Append(assignment.DataType);
-            values.Append(')');
-            parameters.Add(new SqlParameter("v" + i, assignment.IsNull ? DBNull.Value : assignment.Text ?? ""));
-        }
-
-        return new BuiltSql(
-            "insert into " + target + " (" + columns + ") values (" + values + ")",
-            parameters);
-    }
-
-    internal static bool IsSafeTypeName(string dataType) => SafeTypeName.IsMatch(dataType);
-
-    private static readonly Regex SafeTypeName = new(
-        @"^(?:[A-Za-z_][A-Za-z0-9_]*)(?:\s+[A-Za-z_][A-Za-z0-9_]*){0,4}(?:\(\d+(?:\s*,\s*\d+)?\))?(?:\[\])*$",
-        RegexOptions.CultureInvariant | RegexOptions.Compiled);
-
-    private static IReadOnlyList<ColumnRef> RequireColumns(TableRead read)
-    {
-        if (read.Columns.Count == 0)
-            throw new ArgumentException("У отношения нет колонок.", nameof(read));
-        return read.Columns;
-    }
-
-    private static void AppendTarget(StringBuilder sql, TableRead read)
-    {
-        sql.Append(SqlIdentifier.Quote(read.Schema));
-        sql.Append('.');
-        sql.Append(SqlIdentifier.Quote(read.Table));
-    }
-
-    private static void AppendWhere(StringBuilder sql, TableRead read, List<SqlParameter> parameters)
-    {
-        var filter = read.Filter?.Trim();
-        if (string.IsNullOrEmpty(filter))
-            return;
-
-        var columns = read.Columns.Where(IsFilterable).ToList();
         if (columns.Count == 0)
-            return;
+            throw new ArgumentException("У таблицы нет колонок.", nameof(columns));
 
-        parameters.Add(new SqlParameter("q", "%" + SqlIdentifier.EscapeLike(filter) + "%"));
-        sql.Append(" where (");
-        for (var i = 0; i < columns.Count; i++)
-        {
-            if (i > 0)
-                sql.Append(" or ");
-            sql.Append(SqlIdentifier.Quote(columns[i].Name));
-            sql.Append("::text ilike @q escape '\\'");
-        }
-
-        sql.Append(')');
+        var sql = new Writer();
+        sql.Append($"select {Cells(columns)} from {request.Table.ToSql()}");
+        AppendFilter(sql, request.Filter, columns);
+        AppendOrder(sql, request, columns);
+        sql.Append($" limit {sql.Add(Number(Math.Clamp(request.Limit, 1, MaxPageSize)))}");
+        sql.Append($" offset {sql.Add(Number(Math.Max(0, request.Offset)))}");
+        return sql.Build();
     }
 
-    private static void AppendOrder(StringBuilder sql, TableRead read)
+    public static BuiltSql Count(TableRequest request, IReadOnlyList<ColumnRef> columns)
     {
-        var order = new List<ColumnRef>();
-        var chosen = read.Columns.FirstOrDefault(column => column.Name == read.SortColumn);
-        if (chosen is not null)
-            order.Add(chosen);
-        else if (read.Columns.FirstOrDefault(column => column.IsPrimaryKey) is { } primary)
-            order.Add(primary);
-        else
-            order.Add(read.Columns[0]);
+        var sql = new Writer();
+        sql.Append($"select count(*) from {request.Table.ToSql()}");
+        AppendFilter(sql, request.Filter, columns);
+        return sql.Build();
+    }
 
-        foreach (var key in read.Columns.Where(column => column.IsPrimaryKey).OrderBy(column => column.PrimaryKeyOrdinal))
+    public static BuiltSql Insert(TableName table, IReadOnlyList<ColumnValue> values, IReadOnlyList<ColumnRef> columns)
+    {
+        var sql = new Writer();
+        sql.Append($"insert into {table.ToSql()}");
+        if (values.Count == 0)
         {
-            if (order.All(column => column.Name != key.Name))
-                order.Add(key);
+            sql.Append(" default values");
+        }
+        else
+        {
+            sql.Append($" ({string.Join(", ", values.Select(value => SqlIdentifier.Quote(value.Column.Name)))})");
+            sql.Append($" values ({string.Join(", ", values.Select(value => sql.Add(value.Text)))})");
         }
 
-        sql.Append(" order by ");
-        sql.Append(string.Join(", ", order.Select(column =>
+        sql.Append($" returning {Cells(columns)}");
+        return sql.Build();
+    }
+
+    public static BuiltSql Update(
+        TableName table,
+        IReadOnlyList<ColumnValue> changes,
+        IReadOnlyList<ColumnValue> key,
+        IReadOnlyList<ColumnRef> columns)
+    {
+        if (changes.Count == 0)
+            throw new ArgumentException("Нет изменённых колонок.", nameof(changes));
+
+        var sql = new Writer();
+        sql.Append($"update {table.ToSql()} set ");
+        sql.Append(string.Join(", ", changes.Select(change => Assign(sql, change))));
+        AppendKey(sql, key);
+        sql.Append($" returning {Cells(columns)}");
+        return sql.Build();
+    }
+
+    public static BuiltSql Delete(TableName table, IReadOnlyList<ColumnValue> key)
+    {
+        var sql = new Writer();
+        sql.Append($"delete from {table.ToSql()}");
+        AppendKey(sql, key);
+        return sql.Build();
+    }
+
+    public static IReadOnlyList<ColumnRef> KeyColumns(IReadOnlyList<ColumnRef> columns) =>
+        columns.Where(column => column.IsPrimaryKey).OrderBy(column => column.PrimaryKeyOrdinal).ToArray();
+
+    public static bool IsFilterable(ColumnRef column) => column.Kind != DataTypeKind.Binary;
+
+    public static bool IsSizeOnly(ColumnRef column, string? text) =>
+        column.Kind == DataTypeKind.Binary && text is not null && !text.StartsWith(HexPrefix, StringComparison.Ordinal);
+
+    private static string Cells(IReadOnlyList<ColumnRef> columns) => string.Join(", ", columns.Select(Cell));
+
+    private static string Cell(ColumnRef column)
+    {
+        var name = SqlIdentifier.Quote(column.Name);
+        return column.Kind == DataTypeKind.Binary && !column.IsPrimaryKey
+            ? $@"case when octet_length({name}) > {FullBinaryLength} then octet_length({name}) || ' байт' else E'\\x' || encode({name}, 'hex') end"
+            : name;
+    }
+
+    private static string Assign(Writer sql, ColumnValue value) =>
+        $"{SqlIdentifier.Quote(value.Column.Name)} = {sql.Add(value.Text)}";
+
+    private static void AppendKey(Writer sql, IReadOnlyList<ColumnValue> key)
+    {
+        if (key.Count == 0 || key.Any(value => value.Text is null))
+            throw new ArgumentException("Нужны все значения первичного ключа.", nameof(key));
+
+        sql.Append($" where {string.Join(" and ", key.Select(value => Assign(sql, value)))}");
+    }
+
+    private static void AppendFilter(Writer sql, string? filter, IReadOnlyList<ColumnRef> columns)
+    {
+        var text = filter?.Trim();
+        var searched = columns.Where(IsFilterable).ToArray();
+        if (string.IsNullOrEmpty(text) || searched.Length == 0)
+            return;
+
+        var pattern = sql.Add($"%{SqlIdentifier.EscapeLike(text)}%");
+        sql.Append($" where ({string.Join(" or ", searched.Select(column => $"{SqlIdentifier.Quote(column.Name)}::text ilike {pattern}"))})");
+    }
+
+    private static void AppendOrder(Writer sql, TableRequest request, IReadOnlyList<ColumnRef> columns)
+    {
+        var chosen = columns.FirstOrDefault(column => column.Name == request.SortColumn);
+        var terms = KeyColumns(columns)
+            .Where(column => column != chosen)
+            .Select(column => SqlIdentifier.Quote(column.Name))
+            .ToList();
+        if (chosen is not null)
+            terms.Insert(0, SortTerm(chosen, request.SortDescending));
+        if (terms.Count > 0)
+            sql.Append($" order by {string.Join(", ", terms)}");
+    }
+
+    private static string SortTerm(ColumnRef column, bool descending)
+    {
+        var term = SqlIdentifier.Quote(column.Name) + (DataTypes.HasOrdering(column.DataType) ? "" : "::text");
+        if (!descending)
+            return term;
+        return term + (column.IsNullable ? " desc nulls last" : " desc");
+    }
+
+    private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private sealed class Writer
+    {
+        private readonly StringBuilder _text = new();
+        private readonly List<string?> _parameters = [];
+
+        public void Append(string text) => _text.Append(text);
+
+        public string Add(string? value)
         {
-            var direction = read.SortDescending && column.Name == read.SortColumn ? "desc" : "asc";
-            return SqlIdentifier.Quote(column.Name) + " " + direction + " nulls last";
-        })));
+            _parameters.Add(value);
+            return "$" + Number(_parameters.Count);
+        }
+
+        public BuiltSql Build() => new(_text.ToString(), _parameters);
     }
 }

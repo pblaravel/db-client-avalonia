@@ -1,0 +1,14 @@
+<MenuFlyout xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:vm="using:BDClientPB.ViewModels"
+            x:Class="BDClientPB.Views.ConnectionMenu"
+            x:DataType="vm:ConnectionViewModel">
+    <MenuItem Header="Подключиться" Command="{Binding SelectCommand}" IsVisible="{Binding IsDisconnected}"/>
+    <MenuItem Header="Обновить список таблиц" Command="{Binding RefreshCommand}" IsVisible="{Binding IsConnected}"/>
+    <MenuItem Header="Отключиться" Command="{Binding CloseConnectionCommand}" IsVisible="{Binding !IsDisconnected}"/>
+    <Separator/>
+    <MenuItem Header="Изменить…" Command="{Binding EditCommand}"/>
+    <MenuItem Header="Дублировать…" Command="{Binding DuplicateCommand}"/>
+    <Separator/>
+    <MenuItem Classes="danger" Header="Удалить подключение…" Command="{Binding RemoveCommand}"/>
+</MenuFlyout>

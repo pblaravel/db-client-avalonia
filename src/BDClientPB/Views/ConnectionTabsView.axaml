@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:BDClientPB.Controls"
+             xmlns:vm="using:BDClientPB.ViewModels"
+             xmlns:views="using:BDClientPB.Views"
+             x:Class="BDClientPB.Views.ConnectionTabsView"
+             x:DataType="vm:MainWindowViewModel">
+    <DockPanel>
+        <Button DockPanel.Dock="Right"
+                Classes="quiet icon"
+                Margin="4,0,0,0"
+                IsVisible="{Binding #Scroller.HasOverflow}"
+                AutomationProperties.Name="Все подключения"
+                ToolTip.Tip="Все подключения">
+            <Button.Flyout>
+                <MenuFlyout ItemsSource="{Binding Connections}" Placement="BottomEdgeAlignedRight">
+                    <MenuFlyout.ItemContainerTheme>
+                        <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:ConnectionViewModel">
+                            <Setter Property="Header" Value="{Binding Name}"/>
+                            <Setter Property="Command" Value="{Binding SelectCommand}"/>
+                            <Setter Property="Icon">
+                                <Template>
+                                    <views:ConnectionDot/>
+                                </Template>
+                            </Setter>
+                        </ControlTheme>
+                    </MenuFlyout.ItemContainerTheme>
+                </MenuFlyout>
+            </Button.Flyout>
+            <c:Icon Data="{StaticResource IconChevronDown}"/>
+        </Button>
+        <c:TabScroller x:Name="Scroller" ActiveItem="{Binding SelectedConnection}">
+            <ItemsControl ItemsSource="{Binding Connections}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="4"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ConnectionViewModel">
+                        <Button Classes="connection"
+                                Classes.active="{Binding IsSelected}"
+                                Command="{Binding SelectCommand}"
+                                ToolTip.Tip="{Binding Details}">
+                            <Button.ContextFlyout>
+                                <views:ConnectionMenu/>
+                            </Button.ContextFlyout>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <views:ConnectionDot VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Name}" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </c:TabScroller>
+    </DockPanel>
+</UserControl>

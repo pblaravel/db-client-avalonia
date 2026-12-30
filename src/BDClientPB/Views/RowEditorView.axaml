@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:BDClientPB.Controls"
+             xmlns:infra="using:BDClientPB.Infrastructure"
+             xmlns:vm="using:BDClientPB.ViewModels.Workspace"
+             x:Class="BDClientPB.Views.RowEditorView"
+             x:DataType="vm:RowEditorViewModel"
+             IsVisible="{Binding IsOpen}"
+             Width="380"
+             MinWidth="300"
+             MaxWidth="760">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="{x:Static infra:Shortcuts.Save}" Command="{Binding SaveCommand}"/>
+        <KeyBinding Gesture="Escape" Command="{Binding RequestCloseCommand}"/>
+    </UserControl.KeyBindings>
+    <UserControl.Styles>
+        <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+        </Style>
+        <Style Selector="ComboBox.invalid">
+            <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+        </Style>
+    </UserControl.Styles>
+    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
+        <DockPanel>
+            <Thumb DockPanel.Dock="Left" Classes="resize" DragDelta="OnResize"/>
+
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="12,10,8,12">
+                <StackPanel Spacing="1">
+                    <TextBlock Classes="heading" Text="{Binding Title}"/>
+                    <TextBlock Classes="caption" Text="{Binding Caption}" IsVisible="{Binding Caption, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Classes="quiet icon"
+                        VerticalAlignment="Top"
+                        Command="{Binding RequestCloseCommand}"
+                        AutomationProperties.Name="Закрыть панель"
+                        ToolTip.Tip="Закрыть (Esc)">
+                    <c:Icon Data="{StaticResource IconClose}"/>
+                </Button>
+            </Grid>
+
+            <StackPanel DockPanel.Dock="Bottom" IsVisible="{Binding IsEditable}" Margin="12,10,16,12" Spacing="10">
+                <Border Classes="banner" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" MaxHeight="160">
+                    <ScrollViewer>
+                        <SelectableTextBlock Classes="wrap" Text="{Binding Error}"/>
+                    </ScrollViewer>
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="primary"
+                            Content="{Binding SaveText}"
+                            Command="{Binding SaveCommand}"
+                            ToolTip.Tip="{x:Static infra:Shortcuts.SaveTip}"/>
+                    <Button Classes="quiet" Content="Вернуть как было" Command="{Binding ResetCommand}" IsVisible="{Binding IsDirty}"/>
+                </StackPanel>
+            </StackPanel>
+
+            <ScrollViewer x:Name="FieldScroll" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="FieldList" ItemsSource="{Binding Fields}" Margin="12,0,16,12">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="12"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RowFieldViewModel">
+                            <StackPanel Spacing="4">
+                                <Grid ColumnDefinitions="*,Auto" MinHeight="20">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <c:Icon Classes="brand" Data="{StaticResource IconKey}" Size="13" IsVisible="{Binding Column.IsPrimaryKey}"/>
+                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="Medium" VerticalAlignment="Center"/>
+                                        <TextBlock Classes="caption" Text="{Binding DataType}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+                                        <Button Classes="chip" Content="{Binding NowText}" Command="{Binding SetNowCommand}" IsVisible="{Binding CanBeNow}"/>
+                                        <Button Classes="chip"
+                                                Classes.active="{Binding IsDefault}"
+                                                Content="По умолчанию"
+                                                Command="{Binding SetDefaultCommand}"
+                                                IsVisible="{Binding CanBeDefault}"/>
+                                        <Button Classes="chip"
+                                                Classes.active="{Binding IsNull}"
+                                                Content="NULL"
+                                                Command="{Binding SetNullCommand}"
+                                                IsVisible="{Binding CanBeNull}"
+                                                ToolTip.Tip="Пустое значение"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBox Classes.invalid="{Binding HasError}"
+                                         Classes.multiline="{Binding IsMultiline}"
+                                         Classes.code="{Binding IsCode}"
+                                         Text="{Binding Text}"
+                                         PlaceholderText="{Binding Placeholder}"
+                                         IsReadOnly="{Binding IsReadOnly}"
+                                         IsVisible="{Binding !HasChoices}"
+                                         NewLine="&#10;"
+                                         AutomationProperties.Name="{Binding Name}"/>
+                                <ComboBox Classes.invalid="{Binding HasError}"
+                                          ItemsSource="{Binding Choices}"
+                                          SelectedItem="{Binding Choice}"
+                                          PlaceholderText="{Binding Placeholder}"
+                                          IsEnabled="{Binding !IsReadOnly}"
+                                          IsVisible="{Binding HasChoices}"
+                                          AutomationProperties.Name="{Binding Name}"/>
+                                <TextBlock Classes="caption wrap" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

@@ -1,113 +1,156 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:BDClientPB.ViewModels"
+             xmlns:c="using:BDClientPB.Controls"
+             xmlns:infra="using:BDClientPB.Infrastructure"
+             xmlns:vm="using:BDClientPB.ViewModels.Workspace"
+             xmlns:views="using:BDClientPB.Views"
              x:Class="BDClientPB.Views.TableTabView"
-             x:DataType="vm:TableTabViewModel">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
-        <Grid Margin="12,10,12,8" ColumnDefinitions="*,Auto,Auto,Auto,Auto">
-            <TextBox Classes="search"
-                     PlaceholderText="Фильтр по значениям, Enter — искать"
-                     Text="{Binding FilterText}"
-                     KeyDown="OnFilterKeyDown"/>
-            <Button Grid.Column="1" Classes="primary" Content="Найти" Margin="8,0,0,0" Command="{Binding ApplyFilterCommand}"/>
-            <Button Grid.Column="2" Classes="ghost" Content="Сброс" Margin="8,0,0,0" Command="{Binding ClearFilterCommand}"/>
-            <Button Grid.Column="3" Classes="ghost" Content="Обновить" Margin="8,0,0,0" Command="{Binding RefreshCommand}" ToolTip.Tip="F5, текущая страница сохраняется"/>
-            <Button Grid.Column="4" Classes="ghost" Content="{Binding StructureButtonLabel}" Margin="8,0,0,0" Command="{Binding ToggleStructureCommand}" ToolTip.Tip="Колонки, ключ и значение по умолчанию"/>
-        </Grid>
+             x:DataType="vm:TableTabViewModel"
+             IsVisible="{Binding IsSelected}">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <Border Classes="toolbar">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="4*" MaxWidth="400"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox Classes="search"
+                         Text="{Binding FilterText}"
+                         PlaceholderText="{x:Static infra:Shortcuts.SearchHint}">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding ApplyFilterCommand}"/>
+                        <KeyBinding Gesture="Escape" Command="{Binding ClearFilterCommand}"/>
+                    </TextBox.KeyBindings>
+                    <TextBox.InnerRightContent>
+                        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,6,0">
+                            <TextBlock Classes="caption" Text="Enter — найти" IsVisible="{Binding IsFilterPending}" VerticalAlignment="Center"/>
+                            <Button Classes="quiet icon small"
+                                    Command="{Binding ClearFilterCommand}"
+                                    IsVisible="{Binding IsFiltered}"
+                                    AutomationProperties.Name="Сбросить поиск"
+                                    ToolTip.Tip="Сбросить поиск">
+                                <c:Icon Data="{StaticResource IconClose}" Size="12"/>
+                            </Button>
+                        </StackPanel>
+                    </TextBox.InnerRightContent>
+                </TextBox>
 
-        <Grid Grid.Row="1" Margin="12,0,12,8" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto">
-            <Button Classes="ghost" Content="◀" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPrevious}" Width="36"/>
-            <TextBlock Grid.Column="1" Text="{Binding PageLabel}" VerticalAlignment="Center" Margin="10,0" MinWidth="64"/>
-            <Button Grid.Column="2" Classes="ghost" Content="▶" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNext}" Width="36" HorizontalAlignment="Left"/>
-            <TextBlock Grid.Column="3" Text="{Binding RangeLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="12,0"/>
-            <ComboBox Grid.Column="4"
-                      Width="88"
-                      ItemsSource="{Binding PageSizes}"
-                      SelectedItem="{Binding PageSize}"
-                      HorizontalAlignment="Right"
-                      Margin="0,0,8,0"/>
-            <Button Grid.Column="5" Classes="primary" Content="Добавить строку" Margin="0,0,8,0" Command="{Binding InsertRowCommand}" IsVisible="{Binding CanInsert}" ToolTip.Tip="Только для таблиц. Представления остаются только для чтения."/>
-            <Button Grid.Column="6" Classes="ghost" Content="Экспорт страницы" Command="{Binding ExportPageCommand}"/>
-            <TextBlock Grid.Column="5" Text="Только чтение" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsVisible="{Binding IsView}" HorizontalAlignment="Right" Margin="0,0,8,0"/>
-        </Grid>
-
-        <Border Grid.Row="2" Margin="12,0,12,8" Padding="8" CornerRadius="8" Background="{DynamicResource Panel}" IsVisible="{Binding HasSelection}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Classes="danger" Content="{Binding DeleteLabel}" Command="{Binding DeleteSelectedCommand}" IsVisible="{Binding DeleteSupported}"/>
-                <TextBlock Text="{Binding DeleteHint}"
-                           IsVisible="{Binding ShowDeleteHint}"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource Muted}"/>
-                <Button Classes="ghost" Content="Снять выделение" Command="{Binding ClearSelectionCommand}"/>
-                <Button Classes="ghost" Content="Копировать" Command="{Binding CopySelectedCommand}"/>
-                <Button Classes="ghost" Content="Экспорт выбранных" Command="{Binding ExportSelectedCommand}"/>
-            </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !ShowsStructure}">
+                        <Button Classes="primary" Command="{Binding AddRowCommand}" IsVisible="{Binding !IsView}">
+                            <StackPanel Classes="action">
+                                <c:Icon Data="{StaticResource IconPlus}"/>
+                                <TextBlock Text="Добавить"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding OpenRowCommand}" ToolTip.Tip="{Binding ActionHint}" ToolTip.ShowOnDisabled="True">
+                            <StackPanel Classes="action">
+                                <c:Icon Data="{StaticResource IconEdit}"/>
+                                <TextBlock Text="{Binding OpenRowText}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="remove"
+                                Command="{Binding DeleteCommand}"
+                                IsVisible="{Binding !IsView}"
+                                ToolTip.Tip="{Binding ActionHint}"
+                                ToolTip.ShowOnDisabled="True">
+                            <StackPanel Classes="action">
+                                <c:Icon Data="{StaticResource IconTrash}"/>
+                                <TextBlock Text="{Binding DeleteText}"/>
+                            </StackPanel>
+                        </Button>
+                        <Border Classes="divider"/>
+                    </StackPanel>
+                    <ToggleButton Classes="quiet icon"
+                                  IsChecked="{Binding ShowsStructure}"
+                                  AutomationProperties.Name="Структура таблицы"
+                                  ToolTip.Tip="Структура таблицы">
+                        <c:Icon Data="{StaticResource IconColumns}"/>
+                    </ToggleButton>
+                    <Button Classes="quiet icon"
+                            Command="{Binding ReloadCommand}"
+                            AutomationProperties.Name="Обновить"
+                            ToolTip.Tip="{x:Static infra:Shortcuts.RefreshTip}">
+                        <c:Icon Data="{StaticResource IconRefresh}"/>
+                    </Button>
+                    <Button Classes="quiet icon" AutomationProperties.Name="Ещё" ToolTip.Tip="Ещё">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Сохранить страницу в CSV…" Command="{Binding ExportCommand}"/>
+                                <MenuItem Header="Сохранить выбранные строки в CSV…" Command="{Binding ExportSelectedCommand}"/>
+                                <MenuItem Header="Скопировать выбранные строки" Command="{Binding CopyRowsCommand}"/>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                        <c:Icon Data="{StaticResource IconMore}"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
         </Border>
 
-        <StackPanel Grid.Row="3">
-            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Margin="12,0,12,6"/>
-            <Border Classes="banner" IsVisible="{Binding HasError}">
-                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="#FFD5DE"/>
-            </Border>
-            <TextBlock Text="{Binding Hint}"
-                       IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       Margin="14,0,14,8"
-                       Foreground="{DynamicResource Muted}"/>
-        </StackPanel>
+        <views:ErrorBanner Grid.Row="1"/>
 
-        <Grid Grid.Row="4">
-            <DataGrid x:Name="Grid" ItemsSource="{Binding Rows}" IsVisible="{Binding !ShowStructure}"/>
-            <Border Margin="12,0,12,8" Padding="8" CornerRadius="8" Background="{DynamicResource Panel}" IsVisible="{Binding ShowStructure}">
-                <DockPanel>
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="180,180,110,70,*" Margin="4,2,4,6">
-                        <TextBlock Text="Колонка" FontWeight="SemiBold"/>
-                        <TextBlock Grid.Column="1" Text="Тип" FontWeight="SemiBold"/>
-                        <TextBlock Grid.Column="2" Text="NULL" FontWeight="SemiBold"/>
-                        <TextBlock Grid.Column="3" Text="Ключ" FontWeight="SemiBold"/>
-                        <TextBlock Grid.Column="4" Text="По умолчанию" FontWeight="SemiBold"/>
-                    </Grid>
-                    <ScrollViewer>
-                        <ItemsControl ItemsSource="{Binding Structure}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:StructureRow">
-                                    <Grid ColumnDefinitions="180,180,110,70,*" Margin="4,3">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding DataType}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding Nullability}"/>
-                                        <TextBlock Grid.Column="3" Text="{Binding Key}" Foreground="{DynamicResource Brand}"/>
-                                        <TextBlock Grid.Column="4" Text="{Binding DefaultValue}" TextTrimming="CharacterEllipsis"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                </DockPanel>
-            </Border>
-        </Grid>
+        <DockPanel Grid.Row="2">
+            <views:RowEditorView DockPanel.Dock="Right" DataContext="{Binding Editor}"/>
+            <Panel>
+                <Panel IsVisible="{Binding !ShowsStructure}">
+                    <c:ResultGrid Source="{Binding Grid}" OpenCommand="{Binding OpenRowCommand}">
+                        <c:ResultGrid.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding OpenRowCommand}"/>
+                            <KeyBinding Gesture="F2" Command="{Binding OpenRowCommand}"/>
+                            <KeyBinding Gesture="Delete" Command="{Binding DeleteCommand}"/>
+                            <KeyBinding Gesture="Back" Command="{Binding DeleteCommand}"/>
+                            <KeyBinding Gesture="{x:Static infra:Shortcuts.Copy}" Command="{Binding CopyCommand}"/>
+                        </c:ResultGrid.KeyBindings>
+                        <c:ResultGrid.ContextFlyout>
+                            <MenuFlyout>
+                                <MenuItem Header="{Binding OpenRowText}" Command="{Binding OpenRowCommand}"/>
+                                <MenuItem Header="Дублировать" Command="{Binding DuplicateRowCommand}" IsVisible="{Binding !IsView}"/>
+                                <Separator/>
+                                <MenuItem Header="Копировать" Command="{Binding CopyCommand}"/>
+                                <MenuItem Header="Копировать строки с заголовками" Command="{Binding CopyRowsCommand}"/>
+                                <MenuItem Header="Сохранить выбранные строки в CSV…" Command="{Binding ExportSelectedCommand}"/>
+                                <Separator IsVisible="{Binding !IsView}"/>
+                                <MenuItem Classes="danger" Header="{Binding DeleteText}" Command="{Binding DeleteCommand}" IsVisible="{Binding !IsView}"/>
+                            </MenuFlyout>
+                        </c:ResultGrid.ContextFlyout>
+                    </c:ResultGrid>
+                    <StackPanel Classes="empty" IsVisible="{Binding IsEmpty}">
+                        <TextBlock Classes="muted wrap" Text="{Binding EmptyText}" TextAlignment="Center"/>
+                        <Button Content="Сбросить поиск" Command="{Binding ClearFilterCommand}" IsVisible="{Binding IsFiltered}" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Panel>
+                <views:StructureView IsVisible="{Binding ShowsStructure}"/>
+                <ProgressBar Classes="line" IsVisible="{Binding IsLoading}"/>
+            </Panel>
+        </DockPanel>
 
-        <Border Grid.Row="5"
-                Margin="12,0,12,12"
-                Padding="10"
-                CornerRadius="8"
-                Background="{DynamicResource Panel}"
-                IsVisible="{Binding ShowPreview}"
-                MaxHeight="200">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Выбранная строка" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <ScrollViewer>
-                    <ItemsControl ItemsSource="{Binding PreviewCells}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:CellPreview">
-                                <Grid ColumnDefinitions="160,*,Auto" Margin="0,2">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" Margin="8,0" VerticalAlignment="Center"/>
-                                    <Button Grid.Column="2" Classes="ghost" Content="Копировать" Command="{Binding CopyCommand}" Padding="8,2"/>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-            </DockPanel>
+        <Border Grid.Row="3" Classes="footer">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+                <TextBlock Classes="label" Text="{Binding RangeText}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Classes="label" Text="{Binding SelectionText}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Classes="caption" Text="{Binding ReadOnlyReason}" ToolTip.Tip="{Binding ReadOnlyReason}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="3" Classes="caption" Text="Строк на странице" VerticalAlignment="Center"/>
+                <ComboBox Grid.Column="4"
+                          Classes="small"
+                          ItemsSource="{x:Static vm:TableTabViewModel.PageSizes}"
+                          SelectedItem="{Binding PageSize}"
+                          AutomationProperties.Name="Строк на странице"/>
+                <Button Grid.Column="5"
+                        Classes="quiet icon"
+                        Command="{Binding PreviousPageCommand}"
+                        AutomationProperties.Name="Предыдущая страница"
+                        ToolTip.Tip="Предыдущая страница">
+                    <c:Icon Data="{StaticResource IconChevronLeft}"/>
+                </Button>
+                <Button Grid.Column="6"
+                        Classes="quiet icon"
+                        Command="{Binding NextPageCommand}"
+                        AutomationProperties.Name="Следующая страница"
+                        ToolTip.Tip="Следующая страница">
+                    <c:Icon Data="{StaticResource IconChevronRight}"/>
+                </Button>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

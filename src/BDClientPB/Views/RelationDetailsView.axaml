@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:BDClientPB.Controls"
+             xmlns:conv="using:BDClientPB.Converters"
+             xmlns:schema="using:BDClientPB.ViewModels.Schema"
+             x:Class="BDClientPB.Views.RelationDetailsView"
+             x:DataType="schema:RelationDetails">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.section">
+            <Setter Property="Margin" Value="0,6,0,3"/>
+        </Style>
+        <Style Selector="c|Icon">
+            <Setter Property="Size" Value="13"/>
+            <Setter Property="Width" Value="13"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+        </Style>
+        <Style Selector="Grid.item">
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Grid.item TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="Grid.item TextBlock.caption">
+            <Setter Property="Margin" Value="10,0,0,0"/>
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Margin="33,0,16,10">
+        <StackPanel IsVisible="{Binding Keys.Count}">
+            <TextBlock Classes="section" Text="Ключи"/>
+            <ItemsControl ItemsSource="{Binding Keys}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="schema:KeyNode">
+                        <Grid Classes="item" ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Name}">
+                            <c:Icon Classes="brand" Data="{Binding Icon, Converter={x:Static conv:ValueConverters.Icon}}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Columns}"/>
+                            <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Kind}"/>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <TextBlock Classes="section" Text="Колонки"/>
+        <TextBlock Classes="caption" Text="Загрузка…" IsVisible="{Binding IsLoading}"/>
+        <TextBlock Classes="muted wrap" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <ItemsControl ItemsSource="{Binding Columns}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="schema:ColumnNode">
+                    <Grid Classes="item" ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Description}">
+                        <c:Icon Classes="muted" Data="{Binding Icon, Converter={x:Static conv:ValueConverters.Icon}}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Name}"/>
+                        <TextBlock Grid.Column="2" Classes="caption" Text="{Binding DataType}" MaxWidth="120"/>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel IsVisible="{Binding Indexes.Count}">
+            <TextBlock Classes="section" Text="Индексы"/>
+            <ItemsControl ItemsSource="{Binding Indexes}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="schema:IndexNode">
+                        <Grid Classes="item" ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Name}">
+                            <c:Icon Classes="muted" Data="{StaticResource IconIndex}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Columns}"/>
+                            <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Kind}"/>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

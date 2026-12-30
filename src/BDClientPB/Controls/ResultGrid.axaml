@@ -1,0 +1,60 @@
+<DataGrid xmlns="https://github.com/avaloniaui"
+          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+          xmlns:c="using:BDClientPB.Controls"
+          xmlns:conv="using:BDClientPB.Converters"
+          xmlns:vm="using:BDClientPB.ViewModels.Workspace"
+          x:Class="BDClientPB.Controls.ResultGrid"
+          AutoGenerateColumns="False"
+          IsReadOnly="True"
+          SelectionMode="Extended"
+          ClipboardCopyMode="None"
+          CanUserReorderColumns="True"
+          CanUserResizeColumns="True"
+          CanUserSortColumns="True"
+          HeadersVisibility="Column"
+          GridLinesVisibility="All"
+          HorizontalGridLinesBrush="{DynamicResource Line}"
+          VerticalGridLinesBrush="{DynamicResource Line}"
+          Background="{DynamicResource Bg}"
+          BorderThickness="0"
+          CornerRadius="0"
+          FontSize="13"
+          RowHeight="32"
+          ColumnHeaderHeight="46">
+    <DataGrid.DataTemplates>
+        <DataTemplate x:DataType="vm:ColumnHeader">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <c:Icon Classes="brand" Data="{StaticResource IconKey}" Size="14" Margin="0,0,7,0" IsVisible="{Binding IsKey}"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Classes="caption" Text="{Binding DataType}" FontWeight="Normal"/>
+                </StackPanel>
+                <c:Icon Grid.Column="2" Classes="brand" Data="{Binding SortIcon, Converter={x:Static conv:ValueConverters.Icon}}" Size="14"/>
+            </Grid>
+        </DataTemplate>
+    </DataGrid.DataTemplates>
+    <DataGrid.Styles>
+        <Style Selector="DataGridColumnHeader">
+            <Setter Property="Padding" Value="12,0,6,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="SeparatorBrush" Value="{DynamicResource Line}"/>
+        </Style>
+        <Style Selector="DataGridColumnHeader /template/ Path#SortIcon">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="TextBlock.cell">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="12,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.cell.number">
+            <Setter Property="TextAlignment" Value="Right"/>
+        </Style>
+        <Style Selector="TextBlock.cell.null">
+            <Setter Property="Foreground" Value="{DynamicResource Faint}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontStyle" Value="Italic"/>
+        </Style>
+    </DataGrid.Styles>
+</DataGrid>

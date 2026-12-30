@@ -2,516 +2,168 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using BDClientPB.Core.Connections;
-using BDClientPB.Core.Postgres;
-using BDClientPB.Core.Sql;
-using BDClientPB.Core.Workspaces;
 using BDClientPB.Services;
 
 namespace BDClientPB.ViewModels;
 
-public partial class MainWindowViewModel : ObservableObject, ISessionRegistry, IDisposable
+public sealed partial class MainWindowViewModel : ObservableObject, IConnectionHost, IAsyncDisposable
 {
     private readonly ConnectionStore _store;
-    private readonly IDialogService _dialogs;
-    private readonly IClipboardService _clipboard;
-    private readonly Dictionary<Guid, PostgresSession> _sessions = [];
-    private readonly Dictionary<Guid, CancellationTokenSource> _connectCts = [];
-    private readonly object _sessionGate = new();
-    private readonly WorkspaceSwitcher<WorkspaceTabViewModel> _workspaces = new();
-    private int _queryNumber;
+    private readonly AppServices _services;
 
-    public MainWindowViewModel(ConnectionStore store, IDialogService dialogs)
-        : this(store, dialogs, (IClipboardService)dialogs)
-    {
-    }
-
-    public MainWindowViewModel(ConnectionStore store, IDialogService dialogs, IClipboardService clipboard)
+    public MainWindowViewModel(ConnectionStore store, AppServices services)
     {
         _store = store;
-        _dialogs = dialogs;
-        _clipboard = clipboard;
+        _services = services;
         Connections.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasConnections));
-        Tabs.CollectionChanged += (_, _) =>
-        {
-            OnPropertyChanged(nameof(HasTab));
-            OnPropertyChanged(nameof(ShowOpenHint));
-            if (SelectedTab is not null && !Tabs.Contains(SelectedTab))
-                SelectedTab = Tabs.LastOrDefault();
-        };
     }
 
-    public ObservableCollection<ConnectionItemViewModel> Connections { get; } = [];
-    public ObservableCollection<WorkspaceTabViewModel> Tabs { get; } = [];
+    public ObservableCollection<ConnectionViewModel> Connections { get; } = [];
 
-    [ObservableProperty] private ConnectionItemViewModel? _selectedConnection;
-    [ObservableProperty] private WorkspaceTabViewModel? _selectedTab;
-    [ObservableProperty] private string _statusText = "Добавьте подключение к PostgreSQL";
+    [ObservableProperty]
+    public partial ConnectionViewModel? SelectedConnection { get; private set; }
+
+    [ObservableProperty]
+    public partial string StatusText { get; private set; } = "";
 
     public bool HasConnections => Connections.Count > 0;
-    public bool HasSelectedConnection => SelectedConnection is not null;
-    public bool HasTab => Tabs.Count > 0;
-    public bool ShowWelcome => !HasConnections;
-    public bool ShowOpenHint => HasConnections && !HasTab;
-    public string ActiveConnectionLabel => SelectedConnection is null
-        ? "Нет подключения"
-        : SelectedConnection.IsConnected
-            ? $"{SelectedConnection.Name}  ·  {SelectedConnection.Endpoint}"
-            : SelectedConnection.Name;
-
-    public PostgresSession? TryGet(Guid connectionId) =>
-        _sessions.TryGetValue(connectionId, out var session) ? session : null;
+    public bool HasUnsavedChanges => Connections.Any(connection => connection.HasUnsavedChanges);
 
     public void Initialize()
     {
         try
         {
             foreach (var profile in _store.Load())
-                Connections.Add(new ConnectionItemViewModel(profile, this));
-            StatusText = Connections.Count == 0
-                ? "Добавьте подключение к PostgreSQL"
-                : "Выберите подключение сверху";
+                Connections.Add(Create(profile));
             SelectedConnection = Connections.FirstOrDefault();
         }
         catch (Exception exception)
         {
-            StatusText = "Не удалось прочитать сохранённые подключения: " + exception.Message;
+            ShowStatus("Не удалось прочитать подключения. " + exception.Message);
         }
-
-        RefreshChrome();
     }
 
-    partial void OnSelectedConnectionChanged(ConnectionItemViewModel? value)
+    public async Task SelectAsync(ConnectionViewModel connection)
     {
-        foreach (var connection in Connections)
-            connection.IsSelected = connection == value;
-        if (value is not null)
-            _workspaces.Activate(value.Id);
-        SyncVisibleTabs();
-        OnPropertyChanged(nameof(HasSelectedConnection));
-        RefreshChrome();
+        SelectedConnection = connection;
+        await connection.ConnectAsync();
     }
 
-    partial void OnSelectedTabChanged(WorkspaceTabViewModel? value)
+    public async Task EditAsync(ConnectionViewModel connection)
     {
-        foreach (var tab in Tabs)
-            tab.IsSelected = tab == value;
-        OnPropertyChanged(nameof(HasTab));
-        OnPropertyChanged(nameof(ShowOpenHint));
-        MarkActiveRelations();
-    }
-
-    [RelayCommand]
-    private Task AddConnectionAsync() => CreateConnectionAsync(null);
-
-    public async Task SelectConnectionAsync(ConnectionItemViewModel item)
-    {
-        SelectedConnection = item;
-        if (!item.IsConnected && !item.IsConnecting)
-            await ConnectAsync(item);
-    }
-
-    public async Task ConnectAsync(ConnectionItemViewModel item)
-    {
-        if (item.IsConnected || item.IsConnecting)
+        if (await _services.Dialogs.EditConnectionAsync(connection.Profile.Clone(), isNew: false) is not { } profile)
             return;
 
-        var cts = new CancellationTokenSource();
-        _connectCts[item.Id] = cts;
-        item.IsConnecting = true;
-        item.Error = null;
-        RefreshChrome();
-        PostgresSession? session = null;
-        try
-        {
-            if (item.Profile.Password is null)
-            {
-                var entered = await _dialogs.AskPasswordAsync(item.Name);
-                if (entered is null || cts.IsCancellationRequested)
-                {
-                    item.Error = cts.IsCancellationRequested ? null : "Подключение отменено.";
-                    return;
-                }
-
-                item.Profile.Password = entered;
-            }
-
-            session = await PostgresSession.OpenAsync(item.Profile, item.Profile.Password, cts.Token);
-            if (cts.IsCancellationRequested)
-                return;
-
-            var committed = false;
-            lock (_sessionGate)
-            {
-                if (!cts.IsCancellationRequested)
-                {
-                    _sessions[item.Id] = session;
-                    session = null;
-                    item.ServerVersion = _sessions[item.Id].ServerVersion;
-                    item.IsConnected = true;
-                    item.Error = null;
-                    committed = true;
-                }
-            }
-
-            if (!committed)
-                return;
-
-            await PublishCatalogAsync(item, cts.Token);
-            lock (_sessionGate)
-            {
-                if (!_sessions.ContainsKey(item.Id))
-                {
-                    item.IsConnected = false;
-                    item.ClearCatalog();
-                    return;
-                }
-            }
-            if (item.Profile.SavePassword)
-                SaveConnections();
-            StatusText = $"Подключено к {item.Name} · {item.ServerVersion}";
-        }
-        catch (OperationCanceledException)
-        {
-            item.Error = null;
-        }
-        catch (Exception exception)
-        {
-            if (DbErrors.IsAuthFailure(exception))
-                item.Profile.Password = null;
-            item.Error = DbErrors.Humanize(exception);
-            item.IsConnected = false;
-            StatusText = "Не удалось подключиться";
-        }
-        finally
-        {
-            if (session is not null)
-                await session.DisposeAsync();
-            _connectCts.Remove(item.Id);
-            item.IsConnecting = false;
-            RefreshChrome();
-            cts.Dispose();
-        }
-    }
-
-    public async Task DisconnectAsync(ConnectionItemViewModel item)
-    {
-        PostgresSession? session = null;
-        lock (_sessionGate)
-        {
-            if (_connectCts.TryGetValue(item.Id, out var cts))
-                cts.Cancel();
-            if (_sessions.Remove(item.Id, out var open))
-                session = open;
-            item.IsConnected = false;
-        }
-
-        if (session is not null)
-            await session.DisposeAsync();
-        item.ClearCatalog();
-        CloseTabsFor(item.Id);
-        StatusText = $"Отключено от {item.Name}";
-        RefreshChrome();
-    }
-
-    public async Task RefreshSchemaAsync(ConnectionItemViewModel item)
-    {
-        if (!_sessions.ContainsKey(item.Id))
-            return;
-        try
-        {
-            item.IsConnecting = true;
-            await PublishCatalogAsync(item, CancellationToken.None);
-            item.Error = null;
-            StatusText = $"Список таблиц обновлён · {item.Name}";
-            MarkActiveRelations();
-        }
-        catch (Exception exception)
-        {
-            item.Error = DbErrors.Humanize(exception);
-        }
-        finally
-        {
-            item.IsConnecting = false;
-        }
-    }
-
-    public async Task EditAsync(ConnectionItemViewModel item)
-    {
-        var result = await _dialogs.EditConnectionAsync(item.Profile.Clone(), isNew: false);
-        if (result is null)
+        var movesToAnotherServer = !connection.Profile.SameServer(profile);
+        if (movesToAnotherServer && !await connection.ConfirmDiscardAsync())
             return;
 
-        result.Id = item.Profile.Id;
-        var changed = !item.Profile.SameServer(result);
-        if (changed && (item.IsConnected || item.IsConnecting))
-            await DisconnectAsync(item);
-        item.Profile = result;
-        item.NotifyProfileChanged();
-        foreach (var tab in Tabs.Where(tab => tab.ConnectionId == item.Id))
-            tab.UpdateConnection(item.Name, item.Color);
-        SaveConnections();
-        RefreshChrome();
-        StatusText = changed
-            ? $"«{item.Name}» обновлено. Подключитесь снова."
-            : $"«{item.Name}» сохранено.";
+        var reconnect = connection.IsConnected && movesToAnotherServer;
+        await connection.ApplyAsync(profile);
+        SaveConnections($"Подключение «{connection.Name}» сохранено");
+        if (reconnect)
+            await connection.ConnectAsync();
     }
 
-    public async Task DuplicateAsync(ConnectionItemViewModel item)
+    public async Task DuplicateAsync(ConnectionViewModel connection)
     {
-        var draft = item.Profile.Clone();
+        var draft = connection.Profile.Clone();
         draft.Id = Guid.NewGuid();
-        draft.Name += " копия";
+        draft.Name = connection.Name + " (копия)";
         draft.Color = ConnectionColors.ForIndex(Connections.Count);
-        var result = await _dialogs.EditConnectionAsync(draft, isNew: true);
-        if (result is null)
-            return;
-        result.Id = draft.Id;
-        result.Color = draft.Color;
-        Connections.Add(new ConnectionItemViewModel(result, this));
-        SaveConnections();
-        StatusText = $"Добавлено «{result.Name}».";
+        await AddAsync(draft);
     }
 
-    public async Task RemoveAsync(ConnectionItemViewModel item)
+    public async Task RemoveAsync(ConnectionViewModel connection)
     {
-        var confirmed = await _dialogs.ConfirmAsync(
-            "Удалить подключение",
-            $"Удалить «{item.Name}» из списка? База на сервере не изменится.",
+        var confirmed = await _services.Dialogs.ConfirmAsync(
+            "Удалить подключение?",
+            $"«{connection.Name}» исчезнет из списка. Сама база на сервере не изменится.",
             "Удалить",
             danger: true);
         if (!confirmed)
             return;
 
-        await DisconnectAsync(item);
-        Connections.Remove(item);
-        if (SelectedConnection == item)
-            SelectedConnection = Connections.FirstOrDefault();
-        SaveConnections();
-        StatusText = "Подключение удалено.";
-        RefreshChrome();
+        await connection.DisconnectAsync();
+        var index = Connections.IndexOf(connection);
+        Connections.Remove(connection);
+        if (SelectedConnection == connection)
+            SelectedConnection = Connections.ElementAtOrDefault(Math.Min(index, Connections.Count - 1));
+        SaveConnections($"Подключение «{connection.Name}» удалено");
     }
 
-    public void OpenRelation(RelationNode node)
-    {
-        if (SelectedConnection is not { IsConnected: true } connection)
-            return;
-
-        var key = $"{connection.Id}|{node.Schema}|{node.Name}";
-        var existing = _workspaces.TabsOf(connection.Id).OfType<TableTabViewModel>().FirstOrDefault(tab => tab.Key == key);
-        if (existing is not null)
-        {
-            _workspaces.Select(existing);
-            SyncVisibleTabs();
-            return;
-        }
-
-        var tab = new TableTabViewModel(
-            connection.Id,
-            connection.Name,
-            connection.Color,
-            node.Schema,
-            node.Name,
-            node.IsView,
-            this,
-            _dialogs,
-            _clipboard,
-            SelectTab,
-            CloseTab);
-        _workspaces.Open(tab);
-        SyncVisibleTabs();
-        _ = tab.LoadAsync();
-    }
-
-    public void CopyRelationName(RelationNode node)
-    {
-        _ = _clipboard.SetTextAsync(node.QualifiedName);
-        StatusText = $"Скопировано {node.QualifiedName}";
-    }
-
-    public void PrefillRelation(RelationNode node)
-    {
-        if (SelectedConnection is not { IsConnected: true } connection)
-            return;
-        var sql = $"select *\nfrom {SqlIdentifier.Quote(node.Schema)}.{SqlIdentifier.Quote(node.Name)}\nlimit 100;";
-        OpenQuery(connection, sql);
-    }
-
-    [RelayCommand]
-    private void NewQuery()
-    {
-        if (SelectedConnection is not { IsConnected: true } connection)
-        {
-            StatusText = "Сначала подключитесь к базе.";
-            return;
-        }
-
-        OpenQuery(connection, "select current_database() as database, current_user as \"user\", version() as version;");
-    }
-
-    [RelayCommand]
-    private async Task RefreshSelectedAsync()
-    {
-        switch (SelectedTab)
-        {
-            case TableTabViewModel table:
-                await table.RefreshAsync();
-                break;
-            case QueryTabViewModel query:
-                await query.ExecuteAsync();
-                break;
-            default:
-                if (SelectedConnection is { IsConnected: true } connection)
-                    await RefreshSchemaAsync(connection);
-                break;
-        }
-    }
-
-    [RelayCommand]
-    private async Task RunQueryAsync()
-    {
-        if (SelectedTab is QueryTabViewModel query)
-            await query.ExecuteAsync();
-    }
-
-    public void Dispose()
-    {
-        foreach (var cts in _connectCts.Values)
-            cts.Cancel();
-        foreach (var tab in _workspaces.AllTabs)
-        {
-            if (tab is TableTabViewModel table)
-                table.Cancel();
-            if (tab is QueryTabViewModel query)
-                query.Cancel();
-        }
-
-        lock (_sessionGate)
-        {
-            foreach (var session in _sessions.Values)
-                session.Dispose();
-            _sessions.Clear();
-        }
-    }
-
-    private async Task CreateConnectionAsync(ConnectionProfile? source)
-    {
-        var draft = source ?? new ConnectionProfile
-        {
-            Name = "Подключение " + (Connections.Count + 1),
-            Color = ConnectionColors.ForIndex(Connections.Count),
-            Host = "localhost",
-            Port = 5432,
-            Database = "postgres",
-            Username = "postgres",
-            Ssl = SslChoice.Prefer,
-        };
-        var result = await _dialogs.EditConnectionAsync(draft, isNew: true);
-        if (result is null)
-            return;
-        if (result.Id == Guid.Empty || Connections.Any(connection => connection.Id == result.Id))
-            result.Id = Guid.NewGuid();
-        if (string.IsNullOrWhiteSpace(result.Color))
-            result.Color = ConnectionColors.ForIndex(Connections.Count);
-        var item = new ConnectionItemViewModel(result, this);
-        Connections.Add(item);
-        SaveConnections();
-        await SelectConnectionAsync(item);
-    }
-
-    private void OpenQuery(ConnectionItemViewModel connection, string sql)
-    {
-        var tab = new QueryTabViewModel(
-            connection.Id,
-            connection.Name,
-            connection.Color,
-            ++_queryNumber,
-            sql,
-            this,
-            _dialogs,
-            _clipboard,
-            SelectTab,
-            CloseTab);
-        _workspaces.Open(tab);
-        SyncVisibleTabs();
-    }
-
-    private void SelectTab(WorkspaceTabViewModel tab)
-    {
-        _workspaces.Select(tab);
-        SelectedTab = tab;
-    }
-
-    private void CloseTab(WorkspaceTabViewModel tab)
-    {
-        if (tab is TableTabViewModel table)
-            table.Cancel();
-        if (tab is QueryTabViewModel query)
-            query.Cancel();
-        _workspaces.Close(tab);
-        SyncVisibleTabs();
-    }
-
-    private void CloseTabsFor(Guid connectionId)
-    {
-        foreach (var tab in _workspaces.TabsOf(connectionId))
-        {
-            if (tab is TableTabViewModel table)
-                table.Cancel();
-            if (tab is QueryTabViewModel query)
-                query.Cancel();
-        }
-
-        _workspaces.Forget(connectionId);
-        if (SelectedConnection?.Id == connectionId)
-            SyncVisibleTabs();
-    }
-
-    private void SyncVisibleTabs()
-    {
-        Tabs.Clear();
-        foreach (var tab in _workspaces.VisibleTabs)
-            Tabs.Add(tab);
-        SelectedTab = _workspaces.SelectedTab;
-        MarkActiveRelations();
-    }
-
-    private async Task PublishCatalogAsync(ConnectionItemViewModel item, CancellationToken cancellationToken)
-    {
-        if (!_sessions.TryGetValue(item.Id, out var session))
-            return;
-        var catalog = await session.LoadCatalogAsync(cancellationToken);
-        var indexes = await session.LoadIndexesAsync(cancellationToken);
-        var keys = await session.LoadKeysAsync(cancellationToken);
-        if (cancellationToken.IsCancellationRequested)
-            return;
-        item.ApplyCatalog(catalog, indexes, keys);
-    }
-
-    private void MarkActiveRelations()
-    {
-        string? key = SelectedTab is TableTabViewModel table ? table.Key : null;
-        foreach (var connection in Connections)
-            connection.MarkActive(connection.Id == SelectedTab?.ConnectionId ? key : null);
-    }
-
-    private void SaveConnections()
+    public void SaveConnections(string? doneText = null)
     {
         try
         {
             _store.Save(Connections.Select(connection => connection.Profile));
+            if (doneText is not null)
+                ShowStatus(doneText);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            StatusText = "Не удалось сохранить подключения: " + exception.Message;
+            ShowStatus("Не удалось сохранить подключения. " + exception.Message);
         }
     }
 
-    private void RefreshChrome()
+    public void ShowStatus(string text) => StatusText = text;
+
+    public Task<bool> ConfirmExitAsync() => HasUnsavedChanges
+        ? _services.Dialogs.ConfirmAsync("Закрыть программу?", "Есть несохранённые изменения в строках. Они пропадут.", "Закрыть", danger: true)
+        : Task.FromResult(true);
+
+    public async ValueTask DisposeAsync()
     {
-        OnPropertyChanged(nameof(ActiveConnectionLabel));
-        OnPropertyChanged(nameof(ShowWelcome));
-        OnPropertyChanged(nameof(ShowOpenHint));
-        OnPropertyChanged(nameof(HasConnections));
-        OnPropertyChanged(nameof(HasSelectedConnection));
+        foreach (var connection in Connections)
+            await connection.DisposeAsync();
     }
+
+    partial void OnSelectedConnectionChanged(ConnectionViewModel? oldValue, ConnectionViewModel? newValue)
+    {
+        if (oldValue is not null)
+            oldValue.IsSelected = false;
+        if (newValue is not null)
+            newValue.IsSelected = true;
+        StatusText = "";
+    }
+
+    [RelayCommand]
+    private Task AddConnectionAsync() => AddAsync(new ConnectionProfile
+    {
+        Color = ConnectionColors.ForIndex(Connections.Count),
+    });
+
+    [RelayCommand]
+    private void NewQuery() => SelectedConnection?.NewQueryCommand.Execute(null);
+
+    [RelayCommand]
+    private Task CloseTabAsync() => SelectedConnection is { ShowsTabs: true, SelectedTab: { } tab } connection
+        ? connection.CloseTabAsync(tab)
+        : Task.CompletedTask;
+
+    [RelayCommand]
+    private async Task RefreshAsync()
+    {
+        if (SelectedConnection is not { IsConnected: true } connection)
+            return;
+
+        if (connection.SelectedTab is { } tab)
+            await tab.RefreshAsync();
+        else
+            await connection.RefreshCommand.ExecuteAsync(null);
+    }
+
+    private async Task AddAsync(ConnectionProfile draft)
+    {
+        if (await _services.Dialogs.EditConnectionAsync(draft, isNew: true) is not { } profile)
+            return;
+
+        var connection = Create(profile);
+        Connections.Add(connection);
+        SelectedConnection = connection;
+        SaveConnections();
+        await connection.ConnectAsync();
+    }
+
+    private ConnectionViewModel Create(ConnectionProfile profile) => new(profile, this, _services);
 }

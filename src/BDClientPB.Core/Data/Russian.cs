@@ -1,8 +1,16 @@
+using System.Globalization;
+
 namespace BDClientPB.Core.Data;
 
 public static class Russian
 {
+    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("ru-RU");
+
+    public static string Number(long value) => value.ToString("N0", Culture);
+
     public static string Rows(int count) => Noun(count, "строка", "строки", "строк");
+
+    public static string CountRows(int count) => $"{Number(count)} {Rows(count)}";
 
     public static string Noun(int count, string one, string few, string many)
     {
